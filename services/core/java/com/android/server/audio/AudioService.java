@@ -6584,6 +6584,21 @@ public class AudioService extends IAudioService.Stub
         return (getVssForStreamOrDefault(streamType).getMaxIndex() + 5) / 10;
     }
 
+    /**
+     * Motorola extension: maximum index including the volume boost range. AOSP has no boost
+     * range, so this is the regular maximum.
+     */
+    @Override
+    public int getStreamMaxVolumeBoost(int streamType) {
+        return getStreamMaxVolume(streamType);
+    }
+
+    /** Motorola extension: the stream that volume keys would currently control. */
+    @Override
+    public int getActiveStreamType() {
+        return getActiveStreamType(AudioManager.USE_DEFAULT_STREAM_TYPE);
+    }
+
     /** @see AudioManager#getStreamMinVolumeInt(int)
      * Part of service interface, check permissions here */
     public int getStreamMinVolume(int streamType) {
