@@ -230,6 +230,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
     private boolean mScreenOn;
     private Runnable mAodInterruptRunnable;
     private boolean mOnFingerDown;
+    private boolean mPanelPointerDownSent;
     private boolean mAttemptedToDismissKeyguard;
     private final Set<Callback> mCallbacks = new HashSet<>();
 
@@ -264,6 +265,9 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         @Override
         public void onScreenTurnedOff() {
             mScreenOn = false;
+            if (usesMotoPanelIllumination() && mOnFingerDown && mOverlay != null) {
+                onFingerUp(mOverlay.getRequestId(), mOverlay.getTouchOverlay());
+            }
         }
     };
 
@@ -481,7 +485,18 @@ public class UdfpsController implements DozeReceiver, Dumpable {
     }
 
     public void setUdfpsDisplayMode(@NonNull UdfpsDisplayModeProvider udfpsDisplayMode) {
-        mUdfpsDisplayMode = udfpsDisplayMode;
+        final var resources = mContext.getResources();
+        if (resources.getBoolean(com.android.systemui.res.R.bool.config_udfpsMotoPanelMode)) {
+            mUdfpsDisplayMode = new MotoPanelUdfpsDisplayMode(udfpsDisplayMode,
+                    resources.getInteger(
+                            com.android.systemui.res.R.integer.config_udfpsMotoPointerDownDelayMs));
+        } else {
+            mUdfpsDisplayMode = udfpsDisplayMode;
+        }
+    }
+
+    private boolean usesMotoPanelIllumination() {
+        return mUdfpsDisplayMode instanceof MotoPanelUdfpsDisplayMode && isOptical();
     }
 
     private final BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
@@ -591,6 +606,9 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             // It's possible on some devices to get duplicate touches from both doze and the
             // normal touch listener. Don't reset the down in this case to avoid duplicate downs
             if (!mIsAodInterruptActive) {
+                if (usesMotoPanelIllumination() && mOnFingerDown) {
+                    onFingerUp(requestId, mOverlay.getTouchOverlay());
+                }
                 mOnFingerDown = false;
             }
         }
@@ -909,6 +927,9 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             return;
         }
         if (udfpsView.isDisplayConfigured()) {
+            if (usesMotoPanelIllumination() && !mPanelPointerDownSent) {
+                mLatencyTracker.onActionCancel(ACTION_UDFPS_ILLUMINATE);
+            }
             udfpsView.unconfigureDisplay();
         }
     }
@@ -1093,6 +1114,12 @@ public class UdfpsController implements DozeReceiver, Dumpable {
                     + " current: " + mOverlay.getRequestId());
             return;
         }
+        final UdfpsControllerOverlay overlay = mOverlay;
+        final View view = overlay.getTouchOverlay();
+        final boolean useMotoPanel = usesMotoPanelIllumination();
+        if (useMotoPanel && (!mScreenOn || isAod || !(view instanceof UdfpsTouchOverlay))) {
+            return;
+        }
         if (isOptical()) {
             mLatencyTracker.onActionStart(ACTION_UDFPS_ILLUMINATE);
         }
@@ -1111,16 +1138,31 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             mDeviceEntryFaceAuthInteractor.onUdfpsSensorTouched();
         }
         mOnFingerDown = true;
-        mFingerprintManager.onPointerDown(requestId, mSensorProps.sensorId, pointerId, x, y,
-                minor, major, orientation, time, gestureStart, isAod);
-        Trace.endAsyncSection("UdfpsController.e2e.onPointerDown", 0);
-
-        final View view = mOverlay.getTouchOverlay();
-        if (isOptical() && view instanceof UdfpsTouchOverlay udfpsView) {
-            if (mIgnoreRefreshRate) {
+        final int sensorId = mSensorProps.sensorId;
+        if (useMotoPanel) {
+            final UdfpsTouchOverlay udfpsView = (UdfpsTouchOverlay) view;
+            udfpsView.configureDisplay(() -> {
+                if (!mOnFingerDown || mOverlay != overlay || !mScreenOn
+                        || mSensorProps.sensorId != sensorId) {
+                    return;
+                }
+                mPanelPointerDownSent = true;
+                Log.d(TAG, "Dispatching pointer-down after panel illumination");
+                mFingerprintManager.onPointerDown(requestId, sensorId, pointerId, x, y,
+                        minor, major, orientation, time, gestureStart, isAod);
+                Trace.endAsyncSection("UdfpsController.e2e.onPointerDown", 0);
                 dispatchOnUiReady(requestId);
-            } else {
-                udfpsView.configureDisplay(() -> dispatchOnUiReady(requestId));
+            });
+        } else {
+            mFingerprintManager.onPointerDown(requestId, sensorId, pointerId, x, y,
+                    minor, major, orientation, time, gestureStart, isAod);
+            Trace.endAsyncSection("UdfpsController.e2e.onPointerDown", 0);
+            if (isOptical() && view instanceof UdfpsTouchOverlay udfpsView) {
+                if (mIgnoreRefreshRate) {
+                    dispatchOnUiReady(requestId);
+                } else {
+                    udfpsView.configureDisplay(() -> dispatchOnUiReady(requestId));
+                }
             }
         }
 
@@ -1162,8 +1204,10 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         mActivePointerId = MotionEvent.INVALID_POINTER_ID;
         mAcquiredReceived = false;
         if (mOnFingerDown) {
-            mFingerprintManager.onPointerUp(requestId, mSensorProps.sensorId, pointerId, x,
-                    y, minor, major, orientation, time, gestureStart, isAod);
+            if (!usesMotoPanelIllumination() || mPanelPointerDownSent) {
+                mFingerprintManager.onPointerUp(requestId, mSensorProps.sensorId, pointerId, x,
+                        y, minor, major, orientation, time, gestureStart, isAod);
+            }
             if (isOptical()) {
                 for (Callback cb : mCallbacks) {
                     cb.onFingerUp();
@@ -1172,6 +1216,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         }
         mOnFingerDown = false;
         unconfigureDisplay(view);
+        mPanelPointerDownSent = false;
         cancelAodSendFingerUpAction();
     }
 
