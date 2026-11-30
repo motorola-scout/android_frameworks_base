@@ -6585,12 +6585,12 @@ public class AudioService extends IAudioService.Stub
     }
 
     /**
-     * Motorola extension: maximum index including the volume boost range. AOSP has no boost
-     * range, so this is the regular maximum.
+     * Motorola extension: maximum music index including any speaker volume boost.
+     * Scout has no additional boost steps.
      */
     @Override
     public int getStreamMaxVolumeBoost(int streamType) {
-        return getStreamMaxVolume(streamType);
+        return streamType == AudioManager.STREAM_MUSIC ? getStreamMaxVolume(streamType) : -1;
     }
 
     /** Motorola extension: the stream that volume keys would currently control. */
