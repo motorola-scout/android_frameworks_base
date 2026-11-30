@@ -51,7 +51,13 @@ import android.hardware.fingerprint.IUdfpsOverlayControllerCallback;
 import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.database.ContentObserver;
+import android.graphics.Point;
+import com.android.systemui.keyguard.domain.interactor.DozeInteractor;
+import com.android.systemui.util.sensors.ProximityCheck;
+import com.android.systemui.util.sensors.ActivityDetectionProximitySensor;
 import android.os.Handler;
+import android.os.UserHandle;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Trace;
@@ -156,6 +162,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
     private static final int MOTO_TOUCH_GESTURE_SENSOR_TYPE = 65566;
     private static final int MOTO_ZERO_TAP_DOWN = 2;
     private static final int MOTO_ZERO_TAP_UP = 3;
+    private static final int MOTO_DOUBLE_TAP = 4;
     private static final long MOTO_WAKE_TIMEOUT_MS = 1000;
     private static final long MOTO_DISPLAY_CHECK_INTERVAL_MS = 16;
 
@@ -783,7 +790,11 @@ public class UdfpsController implements DozeReceiver, Dumpable {
             UserActivityNotifier userActivityNotifier,
             Lazy<WakefulnessLifecycle> wakefulnessLifecycle,
             MSDLPlayer msdlPlayer,
-            Lazy<SceneInteractor> sceneInteractorLazy) {
+            Lazy<SceneInteractor> sceneInteractorLazy,
+            Lazy<DozeInteractor> dozeInteractor,
+            @ActivityDetectionProximitySensor ProximityCheck motoProxCheck) {
+        mDozeInteractor = dozeInteractor;
+        mMotoProxCheck = motoProxCheck;
         mContext = context;
         mExecution = execution;
         mVibrator = vibrator;
@@ -797,6 +808,15 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         mWindowManager = windowManager;
         mFgExecutor = fgExecutor;
         mMainHandler = mainHandler;
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.DOUBLE_TAP_TO_WAKE), false,
+                new ContentObserver(mainHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        updateMotoDoubleTapListener();
+                    }
+                }, UserHandle.USER_ALL);
+        mainHandler.post(this::updateMotoDoubleTapListener);
         mStatusBarStateController = statusBarStateController;
         mKeyguardStateController = keyguardStateController;
         mKeyguardViewManager = statusBarKeyguardViewManager;
@@ -967,6 +987,51 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         mOrientationListener.disable();
     }
 
+    private boolean mMotoDoubleTapRegistered;
+    private static final long MOTO_DOUBLE_TAP_PROX_TIMEOUT_MS = 500;
+    private final Lazy<DozeInteractor> mDozeInteractor;
+    private final ProximityCheck mMotoProxCheck;
+
+    private final SensorEventListener mMotoDoubleTapListener = new SensorEventListener() {
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            if (event.values.length > 0 && event.values[0] == MOTO_DOUBLE_TAP) {
+                onMotoDoubleTap(event.values.length >= 3 ? event.values[1] : -1,
+                        event.values.length >= 3 ? event.values[2] : -1);
+            }
+        }
+    };
+
+    private boolean isMotoDoubleTapEnabled() {
+        return Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                Settings.Secure.DOUBLE_TAP_TO_WAKE, 0, UserHandle.USER_CURRENT) != 0;
+    }
+
+    /** Keep the Moto dt-gesture sensor armed while double-tap-to-wake is enabled. */
+    private void updateMotoDoubleTapListener() {
+        final SensorManager sensors = mContext.getSystemService(SensorManager.class);
+        if (sensors == null) return;
+        final boolean want = usesMotoPanelIllumination() && isMotoDoubleTapEnabled();
+        if (want == mMotoDoubleTapRegistered) return;
+        if (!want) {
+            sensors.unregisterListener(mMotoDoubleTapListener);
+            mMotoDoubleTapRegistered = false;
+            return;
+        }
+        for (Sensor sensor : sensors.getSensorList(MOTO_TOUCH_GESTURE_SENSOR_TYPE)) {
+            if (sensor.isWakeUpSensor() && "dt-gesture".equals(sensor.getName())
+                    && sensors.registerListener(mMotoDoubleTapListener, sensor,
+                            SensorManager.SENSOR_DELAY_NORMAL, mMainHandler)) {
+                mMotoDoubleTapRegistered = true;
+                return;
+            }
+        }
+        Log.w(TAG, "Moto double-tap sensor dt-gesture unavailable");
+    }
+
     private void registerMotoGestureListener() {
         final SensorManager sensors = mContext.getSystemService(SensorManager.class);
         for (Sensor sensor : sensors.getSensorList(MOTO_TOUCH_GESTURE_SENSOR_TYPE)) {
@@ -987,6 +1052,29 @@ public class UdfpsController implements DozeReceiver, Dumpable {
                 && isScreenOffUnlockEnabled()
                 && mKeyguardStateController.isShowing() && !mKeyguardStateController.isOccluded()
                 && mKeyguardUpdateMonitor.isFingerprintDetectionRunning();
+    }
+
+    /** Mirrors DozeTriggers' tap handling: pocket check, tap position for the reveal, wake. */
+    private void onMotoDoubleTap(float screenX, float screenY) {
+        if (mPowerManager.isInteractive() || !isMotoDoubleTapEnabled()) {
+            return;
+        }
+        mMotoProxCheck.check(MOTO_DOUBLE_TAP_PROX_TIMEOUT_MS, near -> {
+            if (near != null && near) {
+                Log.i(TAG, "Moto double tap dropped: proximity near");
+                return;
+            }
+            if (mPowerManager.isInteractive()) {
+                return;
+            }
+            if (screenX >= 0 && screenY >= 0) {
+                mDozeInteractor.get().setLastTapToWakePosition(
+                        new Point((int) screenX, (int) screenY));
+            }
+            Log.i(TAG, "Moto double tap waking display at " + screenX + "," + screenY);
+            mPowerManager.wakeUp(mSystemClock.uptimeMillis(), PowerManager.WAKE_REASON_TAP,
+                    "com.android.systemui:DOUBLE_TAP");
+        });
     }
 
     private void onMotoZeroTapDown() {
