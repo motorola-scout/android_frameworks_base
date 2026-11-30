@@ -670,6 +670,16 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         mActivePointerId = processedTouch.getPointerOnSensorId();
         switch (processedTouch.getEvent()) {
             case DOWN:
+                if (usesMotoPanelIllumination() && !mPowerManager.isInteractive()
+                        && !mOnFingerDown && !mIsAodInterruptActive) {
+                    // AOD / notification pulse: the panel is dozing, so the illumination
+                    // handshake would fail. Wake it and run the same sequence as zero-tap,
+                    // which sends the finger-down once the panel is fully on.
+                    onMotoZeroTapDown();
+                    shouldPilfer = true;
+                    mFalsingManager.isFalseTouch(UDFPS_AUTHENTICATION);
+                    break;
+                }
                 if (shouldTryToDismissKeyguard()) {
                     tryDismissingKeyguard();
                 }
