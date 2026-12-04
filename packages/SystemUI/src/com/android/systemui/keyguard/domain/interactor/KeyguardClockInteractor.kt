@@ -140,8 +140,15 @@ constructor(
                 if (selectedSize == ClockSizeSetting.SMALL) {
                     flowOf(ClockSize.SMALL)
                 } else if (smallClockOnAod) {
-                    combine(dynamicClockSize, keyguardInteractor.isDozing) { size, isDozing ->
-                        if (isDozing) ClockSize.SMALL else size
+                    // Only with AOD on: with AOD off the device still dozes while the screen
+                    // is off, and switching the clock there made the large clock animate in
+                    // off-centre on every screen on.
+                    combine(
+                        dynamicClockSize,
+                        keyguardInteractor.isDozing,
+                        keyguardInteractor.isAodAvailable,
+                    ) { size, isDozing, isAodAvailable ->
+                        if (isDozing && isAodAvailable) ClockSize.SMALL else size
                     }
                 } else {
                     dynamicClockSize
