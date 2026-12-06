@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="android.security.trickystore.tests">
+    <application android:label="TrickyStore signer tests" android:hasCode="true" />
+    <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
+        android:targetPackage="android.security.trickystore.tests" />
+</manifest>
