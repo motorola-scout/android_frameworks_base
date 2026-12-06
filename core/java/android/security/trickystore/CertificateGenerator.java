@@ -26,9 +26,7 @@ import com.android.internal.org.bouncycastle.asn1.x509.KeyUsage;
 import com.android.internal.org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import com.android.internal.org.bouncycastle.cert.X509CertificateHolder;
 import com.android.internal.org.bouncycastle.cert.X509v3CertificateBuilder;
-import com.android.internal.org.bouncycastle.jce.provider.BouncyCastleProvider;
 import com.android.internal.org.bouncycastle.operator.ContentSigner;
-import com.android.internal.org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
@@ -58,7 +56,6 @@ import javax.security.auth.x500.X500Principal;
 public final class CertificateGenerator {
     private static final String TAG = "CertificateGenerator";
     private static final int MAX_ATTESTATION_CHALLENGE_SIZE = 128;
-    private static final BouncyCastleProvider BC_PROVIDER = new BouncyCastleProvider();
     private static final SecureRandom SERIAL_RANDOM = new SecureRandom();
 
     public static final ASN1ObjectIdentifier ATTESTATION_OID = 
@@ -210,11 +207,8 @@ public final class CertificateGenerator {
         // other algorithm (see KeyBoxManager.getKeyboxForLeaf()).
         boolean ecIssuer = "EC".equals(keybox.algorithm);
         String sigAlg = ecIssuer ? "SHA256withECDSA" : "SHA256withRSA";
-        JcaContentSignerBuilder signerBuilder = new JcaContentSignerBuilder(sigAlg);
-        if (ecIssuer) {
-            signerBuilder.setProvider(BC_PROVIDER);
-        }
-        ContentSigner signer = signerBuilder.build(keybox.keyPair.getPrivate());
+        ContentSigner signer = CertificateHacker.createBCSigner(
+                sigAlg, keybox.keyPair.getPrivate());
 
         X509CertificateHolder holder = builder.build(signer);
         CertificateFactory certFactory = CertificateFactory.getInstance("X.509");

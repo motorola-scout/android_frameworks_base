@@ -216,7 +216,7 @@ public final class CertificateHacker {
         return ec ? "SHA256withECDSA" : "SHA256withRSA";
     }
 
-    private static ContentSigner createBCSigner(String algorithm, PrivateKey privateKey) throws Exception {
+    static ContentSigner createBCSigner(String algorithm, PrivateKey privateKey) throws Exception {
         AlgorithmIdentifier sigAlgId = new DefaultSignatureAlgorithmIdentifierFinder().find(algorithm);
         
         if (privateKey instanceof BCECPrivateKey) {

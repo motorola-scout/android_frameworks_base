@@ -17,7 +17,7 @@ import com.android.internal.org.bouncycastle.crypto.params.ECPrivateKeyParameter
 import com.android.internal.org.bouncycastle.jcajce.provider.asymmetric.ec.BCECPrivateKey;
 import com.android.internal.org.bouncycastle.jcajce.provider.asymmetric.ec.KeyFactorySpi.EC;
 import com.android.internal.org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi;
-import com.android.internal.org.bouncycastle.jce.provider.BouncyCastleProvider;
+import com.android.internal.org.bouncycastle.operator.ContentSigner;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
@@ -370,15 +370,12 @@ public class KeyBoxManager {
         String sigAlgorithm = ec ? "SHA256withECDSA" : "SHA256withRSA";
         byte[] challenge = new byte[32];
         new SecureRandom().nextBytes(challenge);
-        Signature signer = ec
-                ? Signature.getInstance(sigAlgorithm, new BouncyCastleProvider())
-                : Signature.getInstance(sigAlgorithm);
-        signer.initSign(privateKey);
-        signer.update(challenge);
-        byte[] signature = signer.sign();
-        Signature verifier = ec
-                ? Signature.getInstance(sigAlgorithm, new BouncyCastleProvider())
-                : Signature.getInstance(sigAlgorithm);
+        // Android's reduced BC provider does not expose SHA256withECDSA via JCA.
+        // Share the lightweight certificate signer and verify with the platform.
+        ContentSigner signer = CertificateHacker.createBCSigner(sigAlgorithm, privateKey);
+        signer.getOutputStream().write(challenge);
+        byte[] signature = signer.getSignature();
+        Signature verifier = Signature.getInstance(sigAlgorithm);
         verifier.initVerify(publicKey);
         verifier.update(challenge);
         if (!verifier.verify(signature)) {
