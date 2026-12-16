@@ -66,6 +66,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -136,6 +137,20 @@ public final class PlaybackActivityMonitor
                     .setDuration(UNMUTE_DURATION_MS)
                     .build();
 
+    private static final int VOLUME_SHAPER_DEDICATED_DISPLAY_ID = 5;
+
+    // Independent of app volume, focus ducking, and device-connection muting.
+    private static final VolumeShaper.Configuration DEDICATED_DISPLAY_MUTE =
+            new VolumeShaper.Configuration.Builder()
+                    .setId(VOLUME_SHAPER_DEDICATED_DISPLAY_ID)
+                    .setCurve(new float[] {0.f, 1.f}, new float[] {1.f, 0.f})
+                    .setOptionFlags(VolumeShaper.Configuration.OPTION_FLAG_CLOCK_TIME)
+                    .setDuration(UNMUTE_DURATION_MS)
+                    .build();
+
+    @GuardedBy("mPlayerLock")
+    private final Set<Integer> mDedicatedDisplayMutedPlayers = new HashSet<>();
+
     // TODO support VolumeShaper on those players
     private static final int[] UNDUCKABLE_PLAYER_TYPES = {
             AudioPlaybackConfiguration.PLAYER_TYPE_AAUDIO,
@@ -165,6 +180,14 @@ public final class PlaybackActivityMonitor
     private final Consumer<AudioDeviceAttributes> mMuteAwaitConnectionTimeoutCb;
     private final FadeOutManager mFadeOutManager = new FadeOutManager();
 
+    private final Runnable mRefreshDedicatedDisplayMute = () -> {
+        synchronized (mPlayerLock) {
+            for (AudioPlaybackConfiguration player : mPlayers.values()) {
+                updateDedicatedDisplayMute(player);
+            }
+        }
+    };
+
     PlaybackActivityMonitor(Context context, int maxAlarmVolume,
             Consumer<AudioDeviceAttributes> muteTimeoutCallback,
             Function<Integer, Boolean> isStreamMutedCb) {
@@ -175,6 +198,8 @@ public final class PlaybackActivityMonitor
         mMuteAwaitConnectionTimeoutCb = muteTimeoutCallback;
         mIsStreamMutedCb = isStreamMutedCb;
         initEventHandler();
+        DedicatedDisplayAudioPolicy.setOnChange(
+                () -> mEventHandler.post(mRefreshDedicatedDisplayMute));
     }
 
     //=================================================================
@@ -262,6 +287,7 @@ public final class PlaybackActivityMonitor
                 ));
         synchronized(mPlayerLock) {
             mPlayers.put(newPiid, apc);
+            updateDedicatedDisplayMute(apc);
             maybeMutePlayerAwaitingConnection(apc);
         }
         return newPiid;
@@ -409,6 +435,7 @@ public final class PlaybackActivityMonitor
             }
             if (change) {
                 if (event == AudioPlaybackConfiguration.PLAYER_STATE_STARTED) {
+                    updateDedicatedDisplayMute(apc);
                     mDuckingManager.checkDuck(apc);
                     mFadeOutManager.checkFade(apc);
                 }
@@ -528,6 +555,7 @@ public final class PlaybackActivityMonitor
                 sEventLogger.enqueue(new EventLogger.StringEvent(
                         "releasing player piid:" + piid + ", uid:" + binderUid));
                 mPlayers.remove(new Integer(piid));
+                mDedicatedDisplayMutedPlayers.remove(piid);
                 mDuckingManager.removeReleased(apc);
                 mFadeOutManager.removeReleased(apc);
                 mMutedPlayersAwaitingConnection.remove(Integer.valueOf(piid));
@@ -1635,6 +1663,29 @@ public final class PlaybackActivityMonitor
                 continue;
             }
             maybeMutePlayerAwaitingConnection(apc);
+        }
+    }
+
+    @GuardedBy("mPlayerLock")
+    private void updateDedicatedDisplayMute(AudioPlaybackConfiguration player) {
+        final int piid = player.getPlayerInterfaceId();
+        final boolean mute = DedicatedDisplayAudioPolicy.shouldMute(player.getClientUid());
+        if (mute == mDedicatedDisplayMutedPlayers.contains(piid)) {
+            return;
+        }
+        try {
+            player.getPlayerProxy().applyVolumeShaper(DEDICATED_DISPLAY_MUTE,
+                    mute ? PLAY_SKIP_RAMP : VolumeShaper.Operation.REVERSE);
+            if (mute) {
+                mDedicatedDisplayMutedPlayers.add(piid);
+            } else {
+                mDedicatedDisplayMutedPlayers.remove(piid);
+            }
+        } catch (Exception e) {
+            if (!mute && !mEventHandler.hasCallbacks(mRefreshDedicatedDisplayMute)) {
+                mEventHandler.postDelayed(mRefreshDedicatedDisplayMute, 1000);
+            }
+            Log.w(TAG, "Could not update dedicated display mute for player " + piid, e);
         }
     }
 

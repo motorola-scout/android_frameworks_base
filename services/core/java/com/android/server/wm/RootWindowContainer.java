@@ -145,6 +145,7 @@ import com.android.server.LocalServices;
 import com.android.server.am.ActivityManagerService;
 import com.android.server.am.AppTimeTracker;
 import com.android.server.am.UserState;
+import com.android.server.audio.DedicatedDisplayAudioPolicy;
 import com.android.server.pm.UserManagerInternal;
 import com.android.server.policy.PermissionPolicyInternal;
 import com.android.server.policy.WindowManagerPolicy;
@@ -863,7 +864,48 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
 
         mWmService.scheduleAnimationLocked();
 
+        updateDedicatedDisplayAudioPolicy();
+
         if (DEBUG_WINDOW_TRACE) Slog.e(TAG, "performSurfacePlacementInner exit");
+    }
+
+    private void updateDedicatedDisplayAudioPolicy() {
+        final ArraySet<Integer> dedicatedUids = new ArraySet<>();
+        forAllDisplays(display -> {
+            if (!isDedicatedAudioDisplay(display)) {
+                return;
+            }
+            display.forAllActivities(activity -> {
+                if (!activity.finishing && UserHandle.isApp(activity.getUid())) {
+                    dedicatedUids.add(activity.getUid());
+                }
+            });
+        });
+
+        if (!dedicatedUids.isEmpty()) {
+            // Playback registrations carry a UID, not a display. Preserve audio when
+            // that UID also has a visible activity on a regular display.
+            forAllDisplays(display -> {
+                if (!isDedicatedAudioDisplay(display) && !display.isRemovedOrInvalid()) {
+                    display.forAllActivities(activity -> {
+                        if (!activity.finishing && activity.isVisibleRequested()) {
+                            dedicatedUids.remove(activity.getUid());
+                        }
+                    });
+                }
+            });
+        }
+        DedicatedDisplayAudioPolicy.publish(dedicatedUids);
+    }
+
+    private static boolean isDedicatedAudioDisplay(DisplayContent display) {
+        if (display.isRemoving() || display.isRemovedOrInvalid()) {
+            return false;
+        }
+        final DisplayInfo info = display.getDisplayInfo();
+        final int requiredFlags = Display.FLAG_TRUSTED | Display.FLAG_OWN_DISPLAY_GROUP;
+        return info.type == Display.TYPE_VIRTUAL && (info.flags & requiredFlags) == requiredFlags
+                && DedicatedDisplayAudioPolicy.isDedicatedHost(info.ownerUid, info.name);
     }
 
     private void applySurfaceChangesTransaction() {
@@ -2851,6 +2893,7 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
             if (displayContent == null) {
                 return;
             }
+            updateDedicatedDisplayAudioPolicy();
             if (DesktopExperienceFlags.ENABLE_DISPLAY_DISCONNECT_INTERACTION.isTrue()
                     && !displayContent.shouldDestroyContentOnRemove()) {
                 final Transition transition = new Transition(TRANSIT_CLOSE,

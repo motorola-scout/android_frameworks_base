@@ -12825,6 +12825,14 @@ public class AudioService extends IAudioService.Stub
                 || isCallerTelecom(Binder.getCallingUid(), callingPackageName);
 
         mmi.record();
+        // Let a silent media player advance without taking focus from audible apps.
+        if (focusEnvToken == null && !isForCall && pcb == null
+                && (flags & AudioManager.AUDIOFOCUS_FLAG_LOCK) == 0
+                && (aa.getUsage() == AudioAttributes.USAGE_MEDIA
+                        || aa.getUsage() == AudioAttributes.USAGE_GAME)
+                && DedicatedDisplayAudioPolicy.shouldMute(uid)) {
+            return AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        }
         return getMediaFocusControlForEnvironment(focusEnvToken).requestAudioFocus(uid, aa,
                 focusReqType, cb, fd, clientId, callingPackageName, flags, sdk,
                 forceFocusDuckingForAccessibility(aa, focusReqType, uid), -1 /*testUid, ignored*/,
