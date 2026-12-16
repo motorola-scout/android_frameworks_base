@@ -66,6 +66,8 @@ constructor(
     private val screenCaptureRecordFeaturesInteractor: ScreenCaptureRecordFeaturesInteractor,
     private val chipsRefiners: Set<@JvmSuppressWildcards OngoingActivityChipsRefiner>,
     @StatusBarChipsLog private val logger: LogBuffer,
+    @com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayId
+    private val islandDisplayId: Int = android.view.Display.DEFAULT_DISPLAY,
 ) {
     private enum class ChipType {
         ScreenRecord,
@@ -215,7 +217,18 @@ constructor(
      */
     private val unrefinedChips =
         combine(
-            incomingChipBundle.map { bundle -> rankChips(bundle) },
+            combine(incomingChipBundle, com.android.systemui.taku.island.IslandPresentationOwnership.state) { bundle, owner ->
+                if (islandDisplayId != android.view.Display.DEFAULT_DISPLAY) return@combine rankChips(bundle)
+                // Primary and waiting summaries each replace their own chip; retain unrepresented chips.
+                val inactive = OngoingActivityChipModel.Inactive()
+                rankChips(bundle.copy(
+                    screenRecord = if ("recording" in owner.sources) inactive else bundle.screenRecord,
+                    shareToApp = if ("recording" in owner.sources || "projection" in owner.sources) inactive else bundle.shareToApp,
+                    castToOtherDevice = if ("cast" in owner.sources) inactive else bundle.castToOtherDevice,
+                    call = if ((bundle.call as? OngoingActivityChipModel.Active)?.notificationKey in owner.notificationKeys) inactive else bundle.call,
+                    notifs = bundle.notifs.filter { it.notificationKey !in owner.notificationKeys },
+                ))
+            },
             displayStateInteractor.isWideScreen,
         ) { rankedChips, isWideScreen ->
             if (
