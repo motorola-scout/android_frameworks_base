@@ -1254,6 +1254,7 @@
              wallpaper picker as the shortcut's configure action. -->
         <activity
             android:name="com.android.systemui.taku.lockscreen.TakuShortcutAppActivity"
+            android:enabled="false"
             android:exported="true"
             android:permission="android.permission.CUSTOMIZE_SYSTEM_UI"
             android:label="@string/controls_open_app"
@@ -1350,6 +1351,7 @@
            />
 
         <activity android:name="com.android.systemui.taku.island.IslandSettingsActivity"
+        android:enabled="false"
         android:exported="true" android:label="Activity island"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:windowSoftInputMode="adjustResize">
@@ -1363,6 +1365,7 @@
         <meta-data android:name="com.android.settings.profile" android:value="primary_profile_only" />
     </activity>
     <provider android:name="com.android.systemui.taku.island.IslandProvider"
+            android:enabled="false"
             android:authorities="com.android.systemui.island"
             android:exported="true" android:singleUser="true" android:directBootAware="true"
             android:writePermission="android.permission.DUMP"

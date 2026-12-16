@@ -14,6 +14,7 @@ import android.widget.ImageView
 /** Figma 979:456 / 979:464; only replaces the artwork, after the stock accessibility binding. */
 object TakuShortcutIcons {
     fun bind(view: ImageView, configKey: String?) {
+        if (!android.os.ScoutTaku.enabled()) return
         // The upstream interactor encodes the selection as "slot::config"; never key off position.
         val key = configKey?.substringAfter("::")
         val bitmap = when (key) {

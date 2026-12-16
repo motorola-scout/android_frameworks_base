@@ -1214,8 +1214,8 @@ public final class NotificationPanelViewController implements
     }
 
     private ClockSize computeDesiredClockSizeForSingleShade() {
-        // Taku: tall until the user drags the notifications open, whatever the lock state.
-        if (isKeyguardShowing()) {
+        // Taku clock sizing only on lineage_scout_taku. Scout keeps the small AOD clock.
+        if (android.os.ScoutTaku.enabled() && isKeyguardShowing()) {
             return TakuLockscreenPolicy.clockSize();
         }
         if (hasVisibleNotifications()) {

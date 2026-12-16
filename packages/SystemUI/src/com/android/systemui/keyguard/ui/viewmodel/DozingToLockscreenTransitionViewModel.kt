@@ -60,7 +60,9 @@ constructor(
 
     fun lockscreenAlpha(viewState: ViewStateAccessor): Flow<Float> {
         // Taku: the lock screen, wallpaper included, is fully there as the screen turns on.
-        if (TakuLockscreenPolicy.INSTANT_WAKE) return transitionAnimation.immediatelyTransitionTo(1f)
+        if (android.os.ScoutTaku.enabled() && TakuLockscreenPolicy.INSTANT_WAKE) {
+            return transitionAnimation.immediatelyTransitionTo(1f)
+        }
         var startAlpha = 1f
         return transitionAnimation.sharedFlow(
             duration = FromDozingTransitionInteractor.TO_LOCKSCREEN_DURATION,

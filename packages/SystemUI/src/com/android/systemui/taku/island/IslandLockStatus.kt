@@ -47,6 +47,7 @@ class IslandLockStatus @Inject constructor(
     }
 
     private fun update() {
+        if (!android.os.ScoutTaku.enabled()) return
         val showing = keyguard.isShowing
         val locked = showing && !keyguard.canDismissLockScreen()
         when {

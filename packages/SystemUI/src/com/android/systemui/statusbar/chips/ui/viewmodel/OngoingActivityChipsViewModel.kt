@@ -218,7 +218,10 @@ constructor(
     private val unrefinedChips =
         combine(
             combine(incomingChipBundle, com.android.systemui.taku.island.IslandPresentationOwnership.state) { bundle, owner ->
-                if (islandDisplayId != android.view.Display.DEFAULT_DISPLAY) return@combine rankChips(bundle)
+                if (!android.os.ScoutTaku.enabled()
+                    || islandDisplayId != android.view.Display.DEFAULT_DISPLAY) {
+                    return@combine rankChips(bundle)
+                }
                 // Primary and waiting summaries each replace their own chip; retain unrepresented chips.
                 val inactive = OngoingActivityChipModel.Inactive()
                 rankChips(bundle.copy(

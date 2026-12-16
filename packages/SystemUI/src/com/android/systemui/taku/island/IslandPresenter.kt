@@ -118,6 +118,7 @@ class IslandPresenter @Inject constructor(
     }
 
     fun attach(view: PhoneStatusBarView) {
+        if (!android.os.ScoutTaku.enabled()) return
         if (view.context.displayId != Display.DEFAULT_DISPLAY || bar === view) return
         detach()
         bar = view

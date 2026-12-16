@@ -23,6 +23,8 @@ class IslandStartable @Inject constructor(
     @Background private val worker: Executor,
 ) : CoreStartable {
     override fun start() {
+        if (!android.os.ScoutTaku.enabled()) return
+        enableTakuComponents()
         engine.start()
         presenter.start()
         producer.start()
@@ -58,6 +60,21 @@ class IslandStartable @Inject constructor(
                 }
             }
         }, worker)
+    }
+
+    private fun enableTakuComponents() {
+        val pm = context.packageManager
+        for (name in arrayOf(
+            "com.android.systemui.taku.island.IslandSettingsActivity",
+            "com.android.systemui.taku.island.IslandProvider",
+            "com.android.systemui.taku.lockscreen.TakuShortcutAppActivity",
+        )) {
+            pm.setComponentEnabledSetting(
+                android.content.ComponentName(context.packageName, name),
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 
     override fun dump(pw: PrintWriter, args: Array<out String>) {

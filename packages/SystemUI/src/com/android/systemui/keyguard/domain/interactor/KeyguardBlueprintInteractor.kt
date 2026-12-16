@@ -67,8 +67,12 @@ constructor(
             when {
                 shadeMode is ShadeMode.Split && !SceneContainerFlag.isEnabled ->
                     SplitShadeKeyguardBlueprint.ID
-                // Taku: single-shade lock screens use the Taku layout.
-                else -> TakuKeyguardBlueprint.ID
+                // Taku layout only on lineage_scout_taku. Scout keeps the stock blueprint.
+                else -> if (android.os.ScoutTaku.enabled()) {
+                    TakuKeyguardBlueprint.ID
+                } else {
+                    DefaultKeyguardBlueprint.DEFAULT
+                }
             }
         }
 

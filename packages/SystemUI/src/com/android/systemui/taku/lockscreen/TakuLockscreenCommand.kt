@@ -47,12 +47,14 @@ constructor(
     @Background backgroundExecutor: Executor,
 ) {
     init {
-        // A duplicate name throws; SystemUI must still start, so fall back to the prefixed name.
-        try {
-            registry.registerCommand(COMMAND, { Handler() }, backgroundExecutor)
-        } catch (taken: IllegalStateException) {
-            Log.e(TAG, "cmd statusbar $COMMAND is taken; using $FALLBACK_COMMAND", taken)
-            registry.registerCommand(FALLBACK_COMMAND, { Handler() }, backgroundExecutor)
+        if (android.os.ScoutTaku.enabled()) {
+            // A duplicate name throws; SystemUI must still start, so fall back to the prefixed name.
+            try {
+                registry.registerCommand(COMMAND, { Handler() }, backgroundExecutor)
+            } catch (taken: IllegalStateException) {
+                Log.e(TAG, "cmd statusbar $COMMAND is taken; using $FALLBACK_COMMAND", taken)
+                registry.registerCommand(FALLBACK_COMMAND, { Handler() }, backgroundExecutor)
+            }
         }
     }
 

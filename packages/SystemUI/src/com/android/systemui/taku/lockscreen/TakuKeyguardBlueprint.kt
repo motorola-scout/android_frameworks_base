@@ -262,7 +262,11 @@ object TakuLockscreenPolicy {
      */
     @JvmStatic
     fun clockScale(view: View, scale: Float): Float =
-        if (view is TakuClockFaceView) scale / BurnInModel.MAX_LARGE_CLOCK_SCALE else scale
+        if (android.os.ScoutTaku.enabled() && view is TakuClockFaceView) {
+            scale / BurnInModel.MAX_LARGE_CLOCK_SCALE
+        } else {
+            scale
+        }
 
     /**
      * Notifications stay hidden on the lock screen until the user authenticates (face unlock keeps the
@@ -303,7 +307,7 @@ object TakuLockscreenPolicy {
      */
     @JvmStatic
     fun revealsInstantly(from: KeyguardState, to: KeyguardState): Boolean =
-        INSTANT_WAKE && from in DARK_STATES && to in LOCK_SCREEN_STATES
+        android.os.ScoutTaku.enabled() && INSTANT_WAKE && from in DARK_STATES && to in LOCK_SCREEN_STATES
 
     /**
      * True once [TakuUnlockSlideSection] has seen the dismissible lock screen fully expanded,
@@ -315,11 +319,13 @@ object TakuLockscreenPolicy {
 
     /** KeyguardInteractor.dismissAlpha hook: the sliding layer stays opaque instead of fading by 18 %. */
     @JvmStatic
-    fun swipeAlpha(stockAlpha: Float): Float = if (slideToUnlock) 1f else stockAlpha
+    fun swipeAlpha(stockAlpha: Float): Float =
+        if (android.os.ScoutTaku.enabled() && slideToUnlock) 1f else stockAlpha
 
     /** KeyguardInteractor.keyguardTranslationY hook: no extra −180 dp shift of the children while sliding. */
     @JvmStatic
-    fun swipeTranslationY(stockTranslationY: Float): Float = if (slideToUnlock) 0f else stockTranslationY
+    fun swipeTranslationY(stockTranslationY: Float): Float =
+        if (android.os.ScoutTaku.enabled() && slideToUnlock) 0f else stockTranslationY
 
     /**
      * Swipe progress (dismiss amount) at which the live Home window is requested, replacing upstream's
@@ -349,8 +355,10 @@ object TakuLockscreenPolicy {
      * resting state; an activated shortcut (torch on) keeps the stock colours so it stays distinct.
      */
     @JvmStatic
-    fun shortcutBackgroundColor(activated: Boolean, stockColor: Int): Int = if (activated) stockColor else SHORTCUT_FILL
+    fun shortcutBackgroundColor(activated: Boolean, stockColor: Int): Int =
+        if (android.os.ScoutTaku.enabled() && !activated) SHORTCUT_FILL else stockColor
 
     @JvmStatic
-    fun shortcutIconColor(activated: Boolean, stockColor: Int): Int = if (activated) stockColor else SHORTCUT_ICON
+    fun shortcutIconColor(activated: Boolean, stockColor: Int): Int =
+        if (android.os.ScoutTaku.enabled() && !activated) SHORTCUT_ICON else stockColor
 }

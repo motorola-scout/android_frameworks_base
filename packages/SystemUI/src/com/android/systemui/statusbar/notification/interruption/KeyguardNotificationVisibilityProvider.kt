@@ -210,7 +210,8 @@ constructor(
             // Keyguard state doesn't matter if the keyguard is not showing.
             !isLockedOrLocking -> SHOW
             // Taku: nothing shows on the lock screen until the user authenticates.
-            TakuLockscreenPolicy.HIDE_NOTIFICATIONS_UNTIL_AUTHENTICATED &&
+            android.os.ScoutTaku.enabled() &&
+                TakuLockscreenPolicy.HIDE_NOTIFICATIONS_UNTIL_AUTHENTICATED &&
                 !keyguardStateController.isUnlocked -> HIDE
             // Notifications not allowed on the lockscreen, always hide.
             !lockscreenUserManager.shouldShowLockscreenNotifications() -> HIDE

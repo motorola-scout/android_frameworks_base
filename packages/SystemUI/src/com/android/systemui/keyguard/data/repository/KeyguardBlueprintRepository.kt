@@ -62,7 +62,10 @@ constructor(
     // blueprints in the adb tool.
     private val blueprintIdMap: TreeMap<String, KeyguardBlueprint> =
         TreeMap<String, KeyguardBlueprint>().apply { putAll(blueprints.associateBy { it.id }) }
-    val blueprint: MutableStateFlow<KeyguardBlueprint> = MutableStateFlow(blueprintIdMap[TakuKeyguardBlueprint.ID] ?: blueprintIdMap[DEFAULT]!!)
+    val blueprint: MutableStateFlow<KeyguardBlueprint> = MutableStateFlow(
+        blueprintIdMap[if (android.os.ScoutTaku.enabled()) TakuKeyguardBlueprint.ID else DEFAULT]
+            ?: blueprintIdMap[DEFAULT]!!
+    )
     val refreshTransition = MutableSharedFlow<Config>(extraBufferCapacity = 1)
     @VisibleForTesting var targetTransitionConfig: Config? = null
 
