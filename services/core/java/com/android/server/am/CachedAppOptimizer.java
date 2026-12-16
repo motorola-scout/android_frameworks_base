@@ -97,6 +97,7 @@ import android.text.TextUtils;
 import android.util.EventLog;
 import android.util.IntArray;
 import android.util.Pair;
+import android.util.Log;
 import android.util.Slog;
 import android.util.SparseArray;
 
@@ -105,6 +106,7 @@ import com.android.internal.annotations.Keep;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.dev.perfetto.sdk.PerfettoTrace;
 import com.android.internal.os.BinderfsStatsReader;
+import com.android.internal.os.ContactsProviderFreezeTrace;
 import com.android.internal.os.KernelAllocationStats;
 import com.android.internal.os.ProcLocksReader;
 import com.android.internal.util.FrameworkStatsLog;
@@ -1484,6 +1486,10 @@ public class CachedAppOptimizer {
             if ((freezeInfo & SYNC_RECEIVED_WHILE_FROZEN) != 0) {
                 Slog.d(TAG_AM, "pid " + pid + " " + app.processName
                         + " received sync transactions while frozen, killing");
+                if (traceContacts(app)) {
+                    Slog.d("ScoutContacts", ContactsProviderFreezeTrace.killMessage(
+                            pid, 0, "sync detected at thaw"));
+                }
                 app.killLocked("Sync transaction while in frozen state",
                         ApplicationExitInfo.REASON_FREEZER,
                         ApplicationExitInfo.SUBREASON_FREEZER_BINDER_TRANSACTION, true);
@@ -1542,6 +1548,10 @@ public class CachedAppOptimizer {
         }
 
         if (!opt.isFrozen()) {
+            if (traceContacts(app)) {
+                Slog.d("ScoutContacts", ContactsProviderFreezeTrace.thawMessage(
+                        pid, app.processName, reason, true));
+            }
             Slog.d(TAG_AM, "sync unfroze " + pid + " " + app.processName + " for " + reason);
 
             mFreezeHandler.sendMessage(
@@ -2849,7 +2859,7 @@ public class CachedAppOptimizer {
             case BR_FROZEN_REPLY:
                 killFrozenProcess(toPid, "Sync transaction while frozen",
                         ApplicationExitInfo.REASON_FREEZER,
-                        ApplicationExitInfo.SUBREASON_FREEZER_BINDER_TRANSACTION);
+                        ApplicationExitInfo.SUBREASON_FREEZER_BINDER_TRANSACTION, fromPid);
                 break;
 
             case BR_FAILED_REPLY:
@@ -2889,6 +2899,16 @@ public class CachedAppOptimizer {
     @Keep
     private void killFrozenProcess(int pid, String reason, @Reason int reasonCode,
             @SubReason int subReason) {
+        killFrozenProcess(pid, reason, reasonCode, subReason, 0);
+    }
+
+    private static boolean traceContacts(ProcessRecord proc) {
+        return Log.isLoggable("ScoutContacts", Log.DEBUG)
+                && proc.mProviders.getProvider(ContactsProviderFreezeTrace.PROVIDER_CLASS) != null;
+    }
+
+    private void killFrozenProcess(int pid, String reason, @Reason int reasonCode,
+            @SubReason int subReason, int fromPid) {
         Slog.i(TAG_AM, "binder error: kill " + pid + " " + reason);
         mAm.mHandler.post(() -> {
             synchronized (mAm) {
@@ -2896,6 +2916,10 @@ public class CachedAppOptimizer {
                     ProcessRecord proc = mFrozenProcesses.get(pid);
                     // The process might have been killed or unfrozen by others
                     if (proc != null && proc.getThread() != null && !proc.isKilledByAm()) {
+                        if (traceContacts(proc)) {
+                            Slog.d("ScoutContacts", ContactsProviderFreezeTrace.killMessage(
+                                    pid, fromPid, reason));
+                        }
                         proc.killLocked(reason, reasonCode, subReason, true);
                     }
                 }

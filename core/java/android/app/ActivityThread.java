@@ -253,6 +253,7 @@ import com.android.internal.os.ApplicationSharedMemory;
 import com.android.internal.os.BackgroundThread;
 import com.android.internal.os.BinderCallsStats;
 import com.android.internal.os.BinderInternal;
+import com.android.internal.os.ContactsProviderFreezeTrace;
 import com.android.internal.os.DebugStore;
 import com.android.internal.os.RuntimeInit;
 import com.android.internal.os.SafeZipPathValidatorCallback;
@@ -8896,6 +8897,21 @@ public final class ActivityThread extends ClientTransactionHandler
             ProviderRefCount prc = mProviderRefCountMap.get(jBinder);
             if (prc != null) {
                 incProviderRefLocked(prc, stable);
+            }
+            // A warm Dialer can reuse this binder without asking ActivityManager
+            // again. Rate-limit the evidence that the cache, not a new acquire,
+            // supplied ContactsProvider2. This does not thaw the host.
+            if (ContactsProviderFreezeTrace.isContactsAuthority(auth)
+                    && Log.isLoggable("ScoutContacts", Log.DEBUG)) {
+                final String processName = (mBoundApplication != null
+                        && mBoundApplication.processName != null)
+                        ? mBoundApplication.processName : Process.myProcessName();
+                if (ContactsProviderFreezeTrace.isDialerProcess(processName)
+                        && ContactsProviderFreezeTrace.shouldLogClientCacheHit(
+                                SystemClock.uptimeMillis())) {
+                    Slog.d("ScoutContacts", ContactsProviderFreezeTrace.clientCacheMessage(
+                            processName, auth, stable));
+                }
             }
             return provider;
         }
