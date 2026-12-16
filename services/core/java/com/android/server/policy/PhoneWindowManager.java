@@ -4693,15 +4693,31 @@ public class PhoneWindowManager implements WindowManagerPolicy {
      * Launches ACTION_VOICE_ASSIST. Does nothing on keyguard except for watches. Delegates it to
      * keyguard if present on watch.
      */
+    /** Hardware voice keys must not fall through to the legacy web-search resolver. */
+    private Intent takuVoiceAssistIntent() {
+        if (!"org.agentos.agent".equals(SystemProperties.get("ro.taku.home.package", ""))) {
+            return null;
+        }
+        Intent intent = new Intent(Intent.ACTION_VOICE_ASSIST).setComponent(new ComponentName(
+                "org.agentos.agent", "org.agentos.agent.home.HomeActivity"));
+        ResolveInfo resolved = mPackageManager.resolveActivityAsUser(intent,
+                PackageManager.MATCH_DEFAULT_ONLY, mCurrentUserId);
+        return resolved != null && resolved.activityInfo != null
+                && resolved.activityInfo.enabled && resolved.activityInfo.exported
+                && resolved.activityInfo.applicationInfo.enabled ? intent : null;
+    }
+
     private void launchVoiceAssist(boolean allowDuringSetup) {
+        Intent intent = takuVoiceAssistIntent();
+        if (intent == null) intent = new Intent(Intent.ACTION_VOICE_ASSIST);
         final boolean keyguardActive = mKeyguardDelegate.isShowing();
         if (!keyguardActive) {
             startActivityAsUser(
-                    new Intent(Intent.ACTION_VOICE_ASSIST),
+                    intent,
                     UserHandle.CURRENT_OR_SELF,
                     allowDuringSetup);
         } else {
-            mKeyguardDelegate.dismissKeyguardToLaunch(new Intent(Intent.ACTION_VOICE_ASSIST));
+            mKeyguardDelegate.dismissKeyguardToLaunch(intent);
         }
     }
 
@@ -6007,6 +6023,15 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
     void launchVoiceAssistWithWakeLock() {
         sendCloseSystemWindows(SYSTEM_DIALOG_REASON_ASSIST);
+        if (takuVoiceAssistIntent() != null) {
+            try {
+                // Respect keyguard dismissal instead of opening a different hands-free app.
+                launchVoiceAssist(false);
+            } finally {
+                mBroadcastWakeLock.release();
+            }
+            return;
+        }
 
         final Intent voiceIntent;
         if (!keyguardOn()) {

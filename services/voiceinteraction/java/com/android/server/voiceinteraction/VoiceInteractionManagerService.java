@@ -750,7 +750,28 @@ public class VoiceInteractionManagerService extends SystemService {
             }
         }
 
+        /** Restore the product assistant independently of any launcher Activity lifecycle. */
+        private void repairTakuAssistantBinding(int userId) {
+            if (!"org.agentos.agent".equals(android.os.SystemProperties.get(
+                    "ro.taku.home.package", ""))) return;
+            UserInfo user = mUserManagerInternal.getUserInfo(userId);
+            if (user == null || !user.isFull()) return;
+            VoiceInteractionServiceInfo info = findAvailInteractor(userId, "org.agentos.agent");
+            if (info == null || info.getParseError() != null || !info.getSupportsAssist()) return;
+            ServiceInfo service = info.getServiceInfo();
+            if (!"org.agentos.agent.home.assistant.SystemAssistantService".equals(service.name)) return;
+            String component = new ComponentName(service.packageName, service.name).flattenToShortString();
+            for (String key : new String[] {Settings.Secure.ASSISTANT,
+                    Settings.Secure.VOICE_INTERACTION_SERVICE}) {
+                if (!component.equals(Settings.Secure.getStringForUser(
+                        mContext.getContentResolver(), key, userId))) {
+                    Settings.Secure.putStringForUser(mContext.getContentResolver(), key, component, userId);
+                }
+            }
+        }
+
         private void initForUserNoTracing(@UserIdInt int userHandle) {
+            repairTakuAssistantBinding(userHandle);
             if (DEBUG) Slog.d(TAG, "**************** initForUser user=" + userHandle);
             String curInteractorStr = Settings.Secure.getStringForUser(
                     mContext.getContentResolver(),
@@ -976,6 +997,7 @@ public class VoiceInteractionManagerService extends SystemService {
 
         void switchImplementationIfNeededNoTracingLocked(boolean force) {
             if (!mSafeMode) {
+                repairTakuAssistantBinding(mCurUser);
                 String curService = Settings.Secure.getStringForUser(
                         mResolver, Settings.Secure.VOICE_INTERACTION_SERVICE, mCurUser);
                 ComponentName serviceComponent = null;
@@ -3185,6 +3207,8 @@ public class VoiceInteractionManagerService extends SystemService {
                 resolver.registerContentObserver(Settings.Secure.getUriFor(
                         Settings.Secure.VOICE_INTERACTION_SERVICE), false, this,
                         UserHandle.USER_ALL);
+                resolver.registerContentObserver(Settings.Secure.getUriFor(
+                        Settings.Secure.ASSISTANT), false, this, UserHandle.USER_ALL);
             }
 
             @Override

@@ -154,6 +154,12 @@ final class ResolveIntentHelper {
             @PackageManager.ResolveInfoFlagsBits long flags,
             @PackageManagerInternal.PrivateResolveFlags long privateResolveFlags,
             List<ResolveInfo> query, int userId, boolean queryMayBeFiltered) {
+        // Resolve HOME deterministically even before RoleController has repaired its holder.
+        // Scope this to the Taku product; never affect explicit Quickstep overview/home queries.
+        ResolveInfo takuHome = TakuHomePolicy.resolve(
+                android.os.SystemProperties.get("ro.taku.home.package", ""),
+                intent, resolvedType, query);
+        if (takuHome != null) return takuHome;
         if (query != null) {
             final int n = query.size();
             if (n == 1) {
