@@ -15,6 +15,9 @@ final class TakuHomePolicy {
 
     static ResolveInfo resolve(String configuredPackage, Intent intent, String resolvedType,
             List<ResolveInfo> candidates) {
+        // Launcher HOME redirect. The product sets ro.taku.home.package; this switch
+        // keeps lineage_scout on the stock resolver.
+        if (!android.os.ScoutTaku.enabled()) return null;
         if (!PACKAGE.equals(configuredPackage) || candidates == null
                 || !Intent.ACTION_MAIN.equals(intent.getAction())
                 || !intent.hasCategory(Intent.CATEGORY_HOME)

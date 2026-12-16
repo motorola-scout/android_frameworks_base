@@ -198,8 +198,10 @@ public final class PlaybackActivityMonitor
         mMuteAwaitConnectionTimeoutCb = muteTimeoutCallback;
         mIsStreamMutedCb = isStreamMutedCb;
         initEventHandler();
-        DedicatedDisplayAudioPolicy.setOnChange(
-                () -> mEventHandler.post(mRefreshDedicatedDisplayMute));
+        if (android.os.ScoutTaku.enabled()) {
+            DedicatedDisplayAudioPolicy.setOnChange(
+                    () -> mEventHandler.post(mRefreshDedicatedDisplayMute));
+        }
     }
 
     //=================================================================
@@ -1668,6 +1670,9 @@ public final class PlaybackActivityMonitor
 
     @GuardedBy("mPlayerLock")
     private void updateDedicatedDisplayMute(AudioPlaybackConfiguration player) {
+        if (!android.os.ScoutTaku.enabled()) {
+            return;
+        }
         final int piid = player.getPlayerInterfaceId();
         final boolean mute = DedicatedDisplayAudioPolicy.shouldMute(player.getClientUid());
         if (mute == mDedicatedDisplayMutedPlayers.contains(piid)) {

@@ -722,7 +722,8 @@ final class InstallPackageHelper {
 
         final int callingUid = Binder.getCallingUid();
         // Re-enabling a retained package for a user also requires a fresh local app session.
-        if (packageName != null && packageName.startsWith("org.agentos.localapp.")) {
+        if (android.os.ScoutTaku.enabled()
+                && packageName != null && packageName.startsWith("org.agentos.localapp.")) {
             return Pair.create(PackageManager.INSTALL_FAILED_USER_RESTRICTED, intentSender);
         }
         if (mContext.checkCallingOrSelfPermission(android.Manifest.permission.INSTALL_PACKAGES)

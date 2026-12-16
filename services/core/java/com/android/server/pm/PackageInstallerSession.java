@@ -4703,7 +4703,8 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
         }
 
         final PackageManagerInternal pmi = LocalServices.getService(PackageManagerInternal.class);
-        if (mPackageName != null && mPackageName.startsWith("org.agentos.localapp.")) {
+        if (android.os.ScoutTaku.enabled()
+                && mPackageName != null && mPackageName.startsWith("org.agentos.localapp.")) {
             final ApplicationInfo owner = mPm.snapshotComputer().getApplicationInfo(
                     "org.agentos.localinstaller", PackageManager.MATCH_SYSTEM_ONLY, userId);
             if (owner == null || !owner.isSystemApp() || !owner.isSignedWithPlatformKey()

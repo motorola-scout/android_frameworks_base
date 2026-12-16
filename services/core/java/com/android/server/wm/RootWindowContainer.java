@@ -870,6 +870,9 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
     }
 
     private void updateDedicatedDisplayAudioPolicy() {
+        if (!android.os.ScoutTaku.enabled()) {
+            return;
+        }
         final ArraySet<Integer> dedicatedUids = new ArraySet<>();
         forAllDisplays(display -> {
             if (!isDedicatedAudioDisplay(display)) {

@@ -4695,6 +4695,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
      */
     /** Hardware voice keys must not fall through to the legacy web-search resolver. */
     private Intent takuVoiceAssistIntent() {
+        // Scout's power-button torch path is unchanged. This only replaces the
+        // voice-assist target, and only on lineage_scout_taku.
+        if (!android.os.ScoutTaku.enabled()) {
+            return null;
+        }
         if (!"org.agentos.agent".equals(SystemProperties.get("ro.taku.home.package", ""))) {
             return null;
         }

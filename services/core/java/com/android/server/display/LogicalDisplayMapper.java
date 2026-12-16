@@ -1207,8 +1207,12 @@ class LogicalDisplayMapper implements DisplayDeviceRepository.Listener {
         // An explicitly independent virtual display must not inherit the primary display's
         // power group. Desktop content-mode grouping otherwise maps it back to group 0, so the
         // power key sleeps its apps despite OWN_DISPLAY_GROUP and a display-scoped wake lock.
+        // Own-group virtual displays stay out of the primary power group only on
+        // lineage_scout_taku. Stock Scout keeps the upstream grouping.
         if (mFlags.isSeparateTimeoutsEnabled() && TextUtils.isEmpty(groupName)
-                && (displayDeviceInfo.flags & DisplayDeviceInfo.FLAG_OWN_DISPLAY_GROUP) == 0) {
+                && (!android.os.ScoutTaku.enabled()
+                        || (displayDeviceInfo.flags & DisplayDeviceInfo.FLAG_OWN_DISPLAY_GROUP)
+                                == 0)) {
             requiredGroupType = mDisplayGroupAllocator.decideRequiredGroupTypeLocked(
                     display, displayDeviceInfo.type);
             decidedGroupId = calculateGroupId(requiredGroupType, mDisplayGroups);

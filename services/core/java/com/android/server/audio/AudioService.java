@@ -12826,7 +12826,8 @@ public class AudioService extends IAudioService.Stub
 
         mmi.record();
         // Let a silent media player advance without taking focus from audible apps.
-        if (focusEnvToken == null && !isForCall && pcb == null
+        if (android.os.ScoutTaku.enabled()
+                && focusEnvToken == null && !isForCall && pcb == null
                 && (flags & AudioManager.AUDIOFOCUS_FLAG_LOCK) == 0
                 && (aa.getUsage() == AudioAttributes.USAGE_MEDIA
                         || aa.getUsage() == AudioAttributes.USAGE_GAME)

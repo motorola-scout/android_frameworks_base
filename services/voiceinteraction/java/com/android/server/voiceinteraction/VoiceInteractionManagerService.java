@@ -752,6 +752,7 @@ public class VoiceInteractionManagerService extends SystemService {
 
         /** Restore the product assistant independently of any launcher Activity lifecycle. */
         private void repairTakuAssistantBinding(int userId) {
+            if (!android.os.ScoutTaku.enabled()) return;
             if (!"org.agentos.agent".equals(android.os.SystemProperties.get(
                     "ro.taku.home.package", ""))) return;
             UserInfo user = mUserManagerInternal.getUserInfo(userId);

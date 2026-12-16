@@ -716,7 +716,11 @@ public final class DeviceConfigService extends Binder {
                 }
 
                 case Process.SYSTEM_UID: {
-                    return "android";
+                    // Agent workers run as SYSTEM_UID. Stock lineage_scout keeps the null package.
+                    if (android.os.ScoutTaku.enabled()) {
+                        return "android";
+                    }
+                    return null;
                 }
 
                 default: {
