@@ -44,6 +44,7 @@ import com.android.systemui.flags.FeatureFlags
 import com.android.systemui.flags.Flags
 import com.android.systemui.plugins.BcSmartspaceDataPlugin
 import com.android.systemui.shared.recents.utilities.Utilities
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController
 import com.android.systemui.shared.system.smartspace.ISysuiUnlockAnimationController
@@ -80,12 +81,15 @@ const val SURFACE_BEHIND_SCALE_PIVOT_Y = 0.66f
 
 /**
  * Dismiss amount at which to fade in the surface behind the keyguard. The surface will then animate
- * along with the dismiss amount until [DISMISS_AMOUNT_EXIT_KEYGUARD_THRESHOLD] is reached.
+ * along with the dismiss amount until [dismissAmountExitKeyguardThreshold] is reached.
  *
  * The dismiss amount is the inverse of the notification panel expansion, which decreases as the
  * lock screen is swiped away.
  */
-const val DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD = 0.15f
+// Stock 0.15 unless lineage_scout_taku. Taku waits until the slide has nearly left the screen,
+// which would otherwise cut the fingerprint and swipe unlock animation short.
+fun dismissAmountShowSurfaceThreshold(): Float =
+    if (android.os.ScoutTaku.enabled()) TakuLockscreenPolicy.SHOW_HOME_SURFACE_AT else 0.15f
 
 /**
  * Dismiss amount at which to complete the keyguard exit animation and hide the keyguard.
@@ -93,7 +97,9 @@ const val DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD = 0.15f
  * The dismiss amount is the inverse of the notification panel expansion, which decreases as the
  * lock screen is swiped away.
  */
-const val DISMISS_AMOUNT_EXIT_KEYGUARD_THRESHOLD = 0.3f
+// Stock 0.3 unless lineage_scout_taku. Taku completes the unlock when the slide does.
+fun dismissAmountExitKeyguardThreshold(): Float =
+    if (android.os.ScoutTaku.enabled()) TakuLockscreenPolicy.EXIT_TO_HOME_AT else 0.3f
 
 /**
  * How long the canned unlock animation takes. This is used if we are unlocking from biometric auth,
@@ -828,9 +834,9 @@ constructor(
                 keyguardStateController.isSnappingKeyguardBackAfterSwipe
         ) {
             val totalSwipeDistanceToDismiss =
-                (DISMISS_AMOUNT_EXIT_KEYGUARD_THRESHOLD - DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD)
+                (dismissAmountExitKeyguardThreshold() - dismissAmountShowSurfaceThreshold())
             val swipedDistanceSoFar: Float =
-                keyguardStateController.dismissAmount - DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD
+                keyguardStateController.dismissAmount - dismissAmountShowSurfaceThreshold()
             val progress = swipedDistanceSoFar / totalSwipeDistanceToDismiss
             setSurfaceBehindAppearAmount(progress)
         }
@@ -883,12 +889,12 @@ constructor(
         val dismissAmount = keyguardStateController.dismissAmount
 
         if (
-            dismissAmount >= DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD &&
+            dismissAmount >= dismissAmountShowSurfaceThreshold() &&
                 !keyguardViewMediator.get().requestedShowSurfaceBehindKeyguard()
         ) {
             keyguardViewMediator.get().showSurfaceBehindKeyguard()
         } else if (
-            dismissAmount < DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD &&
+            dismissAmount < dismissAmountShowSurfaceThreshold() &&
                 keyguardViewMediator.get().requestedShowSurfaceBehindKeyguard()
         ) {
             // We're no longer past the threshold but we are showing the surface. Animate it
@@ -930,7 +936,7 @@ constructor(
                     // Don't hide if we're flinging during a swipe, since we need to finish
                     // animating it out. This will be called again after the fling ends.
                     !keyguardStateController.isFlingingToDismissKeyguardDuringSwipeGesture &&
-                    dismissAmount >= DISMISS_AMOUNT_EXIT_KEYGUARD_THRESHOLD)
+                    dismissAmount >= dismissAmountExitKeyguardThreshold())
         ) {
             setSurfaceBehindAppearAmount(1f)
             dismissAmountThresholdsReached = true

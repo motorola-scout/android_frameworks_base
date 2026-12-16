@@ -22,6 +22,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     coreApp="true">
 
+    <uses-permission android:name="org.agentos.permission.BIND_ISLAND_CONTENT" />
+
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Used to read wallpaper -->
@@ -1248,6 +1250,17 @@
             android:permission="android.permission.CUSTOMIZE_SYSTEM_UI"
             />
 
+        <!-- Taku: app chooser for the "Open app" lock-screen shortcut, opened by the
+             wallpaper picker as the shortcut's configure action. -->
+        <activity
+            android:name="com.android.systemui.taku.lockscreen.TakuShortcutAppActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.CUSTOMIZE_SYSTEM_UI"
+            android:label="@string/controls_open_app"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+
         <!-- TODO(b/278897602): Disable EmojiCompatInitializer until threading issues are fixed.
              https://developer.android.com/reference/androidx/emoji2/text/EmojiCompatInitializer -->
         <provider
@@ -1337,5 +1350,25 @@
             android:exported="true"
            />
 
+        <activity android:name="com.android.systemui.taku.island.IslandSettingsActivity"
+        android:enabled="false"
+        android:exported="true" android:label="Activity island"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:windowSoftInputMode="adjustResize">
+        <intent-filter>
+            <action android:name="com.android.settings.action.IA_SETTINGS" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+        <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.display" />
+        <meta-data android:name="com.android.settings.title" android:value="Activity island" />
+        <meta-data android:name="com.android.settings.summary" android:value="Status bar activities and allowed apps" />
+        <meta-data android:name="com.android.settings.profile" android:value="primary_profile_only" />
+    </activity>
+    <provider android:name="com.android.systemui.taku.island.IslandProvider"
+            android:enabled="false"
+            android:authorities="com.android.systemui.island"
+            android:exported="true" android:singleUser="true" android:directBootAware="true"
+            android:writePermission="android.permission.DUMP"
+            android:grantUriPermissions="false" />
     </application>
 </manifest>

@@ -721,6 +721,11 @@ final class InstallPackageHelper {
         }
 
         final int callingUid = Binder.getCallingUid();
+        // Re-enabling a retained package for a user also requires a fresh local app session.
+        if (android.os.ScoutTaku.enabled()
+                && packageName != null && packageName.startsWith("org.agentos.localapp.")) {
+            return Pair.create(PackageManager.INSTALL_FAILED_USER_RESTRICTED, intentSender);
+        }
         if (mContext.checkCallingOrSelfPermission(android.Manifest.permission.INSTALL_PACKAGES)
                 != PackageManager.PERMISSION_GRANTED
                 && mContext.checkCallingOrSelfPermission(
@@ -1849,6 +1854,24 @@ final class InstallPackageHelper {
                     // Any existing version would do.
                     SharedLibraryInfo libraryInfo = libraryInfos.valueAt(0);
                     signatureCheckPs = mPm.mSettings.getPackageLPr(libraryInfo.getPackageName());
+                }
+            }
+
+            // TODO(b/565790848): Remove this check once static shared libs can use unique declaring
+            // package names.
+            if (parsedPackage.isStaticSharedLibrary()) {
+                WatchedLongSparseArray<SharedLibraryInfo> libraryInfos =
+                        mSharedLibraries.getSharedLibraryInfos(
+                                parsedPackage.getStaticSharedLibraryName());
+                if (libraryInfos != null && libraryInfos.size() > 0) {
+                    SharedLibraryInfo anyStaticLib = libraryInfos.valueAt(0);
+                    if (anyStaticLib.isStatic() && !anyStaticLib.getDeclaringPackage()
+                            .getPackageName().equals(parsedPackage.getManifestPackageName())) {
+                        throw new PrepareFailure(INSTALL_FAILED_DUPLICATE_PACKAGE,
+                                "The static library being installed has a different declaring"
+                                        + " package than existing static library with the same"
+                                        + " name");
+                    }
                 }
             }
 

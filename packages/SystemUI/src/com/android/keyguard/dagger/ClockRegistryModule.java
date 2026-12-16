@@ -24,11 +24,13 @@ import android.view.LayoutInflater;
 import androidx.annotation.Nullable;
 
 import com.android.systemui.dagger.SysUISingleton;
+import com.android.systemui.taku.lockscreen.TakuClockProvider;
 import com.android.systemui.dagger.qualifiers.Application;
 import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.plugins.PluginManager;
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockMessageBuffers;
+import com.android.systemui.plugins.keyguard.ui.clocks.ClockProvider;
 import com.android.systemui.res.R;
 import com.android.systemui.shade.ShadeDisplayAware;
 import com.android.systemui.shared.clocks.ClockRegistry;
@@ -57,6 +59,14 @@ public abstract class ClockRegistryModule {
             LayoutInflater layoutInflater,
             ClockMessageBuffers clockBuffers,
             @Nullable Vibrator vibrator) {
+        ClockProvider stockClocks = new DefaultClockProvider(
+                layoutInflater,
+                resources,
+                vibrator);
+        // Taku clock is the fallback only on lineage_scout_taku. Scout keeps the stock clock,
+        // including the Motorola AOD burn-in sweep around it.
+        ClockProvider clocks = android.os.ScoutTaku.enabled()
+                ? new TakuClockProvider(context, stockClocks) : stockClocks;
         ClockRegistry registry = new ClockRegistry(
                 context,
                 pluginManager,
@@ -64,12 +74,10 @@ public abstract class ClockRegistryModule {
                 mainDispatcher,
                 bgDispatcher,
                 /* handleAllUsers= */ true,
-                new DefaultClockProvider(
-                        layoutInflater,
-                        resources,
-                        vibrator
-                ),
-                context.getString(R.string.lockscreen_clock_id_fallback),
+                clocks,
+                android.os.ScoutTaku.enabled()
+                        ? TakuClockProvider.TAKU_CLOCK_ID
+                        : context.getString(R.string.lockscreen_clock_id_fallback),
                 clockBuffers,
                 /* keepAllLoaded = */ false,
                 /* subTag = */ "System",

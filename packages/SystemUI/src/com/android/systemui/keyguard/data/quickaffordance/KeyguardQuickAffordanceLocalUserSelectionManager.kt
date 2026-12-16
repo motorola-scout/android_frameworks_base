@@ -68,9 +68,13 @@ constructor(
     }
 
     private val defaults: Map<String, List<String>> by lazy {
-        context.resources
-            .getStringArray(R.array.config_keyguardQuickAffordanceDefaults)
-            .associate { item ->
+        val items = if (android.os.ScoutTaku.enabled()) {
+            // Taku: Flashlight at the start and Camera at the end.
+            arrayOf("bottom_start:flashlight", "bottom_end:camera")
+        } else {
+            context.resources.getStringArray(R.array.config_keyguardQuickAffordanceDefaults)
+        }
+        items.associate { item ->
                 val splitUp = item.split(SLOT_AFFORDANCES_DELIMITER)
                 check(splitUp.size == 2)
                 val slotId = splitUp[0]

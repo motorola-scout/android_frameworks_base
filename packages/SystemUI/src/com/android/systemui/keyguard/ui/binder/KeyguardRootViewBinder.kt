@@ -59,6 +59,7 @@ import com.android.systemui.log.dagger.KeyguardBlueprintLog
 import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.res.R
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.shared.R as sharedR
@@ -72,6 +73,8 @@ import com.android.systemui.util.ui.stopAnimating
 import com.android.systemui.util.ui.value
 import com.google.android.msdl.data.model.MSDLToken
 import com.google.android.msdl.domain.MSDLPlayer
+import androidx.constraintlayout.widget.ConstraintHelper
+import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.DisposableHandle
@@ -279,8 +282,10 @@ object KeyguardRootViewBinder {
                                 // For clocks except weather clock, we have scale transition besides
                                 // translate
                                 childViews[largeClockId]?.let {
-                                    it.scaleX = scaleViewModel.scale
-                                    it.scaleY = scaleViewModel.scale
+                                    // Taku uses final-size outlines; preserve relative AOD scaling.
+                                    val scale = TakuLockscreenPolicy.clockScale(it, scaleViewModel.scale)
+                                    it.scaleX = scale
+                                    it.scaleY = scale
                                 }
                             }
                         }
@@ -461,6 +466,42 @@ object KeyguardRootViewBinder {
                 }
             if (calculatedMinViewY != burnInParams.value.minViewY()) {
                 burnInParams.update { current -> current.copy(minViewY = { calculatedMinViewY }) }
+            }
+
+            // Bounds of the content that burn-in translation moves on AOD.
+            var burnInTop = Int.MAX_VALUE
+            var burnInBottom = Int.MIN_VALUE
+            val burnInViews =
+                ((childViews[burnInLayerId] as? ConstraintHelper)
+                    ?.referencedIds
+                    // The 1 px anchor at the bottom of the screen is not content.
+                    ?.filter { it != R.id.burn_in_layer_empty_view }
+                    ?.mapNotNull {
+                    view.findViewById<View>(it)
+                } ?: emptyList()) +
+                    listOfNotNull(
+                        childViews[sliceViewId],
+                        childViews[largeClockId],
+                        childViews[largeClockDateId],
+                        childViews[aodPromotedNotificationId],
+                        childViews[aodNotificationIconContainerId],
+                    )
+            for (burnInView in burnInViews) {
+                if (isUserVisible(burnInView)) {
+                    burnInTop = min(burnInTop, burnInView.top)
+                    burnInBottom = max(burnInBottom, burnInView.bottom)
+                }
+            }
+            if (
+                burnInTop != burnInParams.value.minBurnInViewY() ||
+                    burnInBottom != burnInParams.value.maxBurnInViewY()
+            ) {
+                burnInParams.update { current ->
+                    current.copy(
+                        minBurnInViewY = { burnInTop },
+                        maxBurnInViewY = { burnInBottom },
+                    )
+                }
             }
         }
 

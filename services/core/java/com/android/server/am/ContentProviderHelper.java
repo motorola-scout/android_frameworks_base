@@ -87,6 +87,7 @@ import android.util.SparseArray;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.os.BackgroundThread;
+import com.android.internal.os.ContactsProviderFreezeTrace;
 import com.android.internal.os.TimeoutRecord;
 import com.android.internal.util.ArrayUtils;
 import com.android.internal.util.FrameworkStatsLog;
@@ -313,6 +314,21 @@ public class ContentProviderHelper {
 
                 final int providerProcessState = cpr.mProc.getProcState();
 
+                // Sample Contacts before the connection count changes and before the
+                // calling identity is cleared. Oom update below may thaw the host.
+                // This path does not.
+                final boolean contactsProvider = cpi != null
+                        && ContactsProviderFreezeTrace.isContactsProviderClass(cpi.name)
+                        && Log.isLoggable("ScoutContacts", Log.DEBUG);
+                final int contactsCallerPid = contactsProvider
+                        ? (r != null ? r.getPid() : Binder.getCallingPid()) : 0;
+                final boolean contactsCached =
+                        contactsProvider && holdsProviderConnection(r, cpr);
+                final boolean contactsFrozenBefore =
+                        contactsProvider && cpr.mProc.isFrozen();
+                final boolean contactsPendingBefore =
+                        contactsProvider && cpr.mProc.isPendingFreeze();
+
                 final long origId = Binder.clearCallingIdentity();
                 try {
                     checkTime(startTime, "getContentProviderImpl: incProviderCountLocked");
@@ -364,6 +380,24 @@ public class ContentProviderHelper {
                         conn = null;
                         dyingProc = cpr.mProc;
                     } else {
+                        // A cached Photos client can acquire the existing OEM provider
+                        // without raising its oom_adj. Thaw before the first sync query,
+                        // after the usual permission, connection and liveness checks.
+                        if ("com.motorola.camera5.provider.photos.specialtype".equals(name)
+                                && "com.motorola.camera5".equals(cpi.packageName)
+                                && "com.google.android.apps.photos".equals(callingPackage)) {
+                            mService.unfreezeTemporarily(cpr.mProc, OOM_ADJ_REASON_GET_PROVIDER);
+                        }
+                        if (ContactsProviderFreezeTrace.shouldTraceFrozenAcquisition(
+                                contactsProvider, contactsFrozenBefore, contactsPendingBefore)) {
+                            Slog.d("ScoutContacts", ContactsProviderFreezeTrace.acquisitionMessage(
+                                    contactsCallerPid, callingUid, callingPackage,
+                                    r != null ? r.processName : null,
+                                    cpr.mProc.getPid(), cpr.mProc.processName,
+                                    contactsFrozenBefore, contactsPendingBefore,
+                                    cpr.mProc.isFrozen(), cpr.mProc.isPendingFreeze(),
+                                    contactsCached, stable));
+                        }
                         cpr.mProc.setVerifiedAdj(cpr.mProc.getSetAdj());
                         FrameworkStatsLog.write(
                                 PROVIDER_ACQUISITION_EVENT_REPORTED,
@@ -1582,6 +1616,11 @@ public class ContentProviderHelper {
             return "ContentProvider access not allowed from sdk sandbox UID. "
                     + "ProviderInfo: " + cpi.toString();
         }
+        if (cpi.name.contains("com.google.")
+                && com.android.internal.util.custom.PixelPropsUtils.shouldBypassTaskPermission(
+                        callingUid)) {
+            return null;
+        }
         boolean checkedGrants = false;
         if (checkUser) {
             // Looking for cross-user grants before enforcing the typical cross-users permissions
@@ -2030,6 +2069,20 @@ public class ContentProviderHelper {
             mCloneProfileAuthorityRedirectionCache.put(auth, isAuthRedirected);
             return isAuthRedirected;
         }
+    }
+
+    private static boolean holdsProviderConnection(ProcessRecord client,
+            ContentProviderRecord provider) {
+        if (client == null || provider == null) {
+            return false;
+        }
+        final ProcessProviderRecord record = client.mProviders;
+        for (int i = 0, size = record.numberOfProviderConnections(); i < size; i++) {
+            if (record.getProviderConnectionAt(i).provider == provider) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

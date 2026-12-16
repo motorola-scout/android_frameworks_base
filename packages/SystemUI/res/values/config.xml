@@ -994,6 +994,8 @@
     default is displayed by System UI as long as the user hasn't made a different choice for that
     slot. If the user did make a choice, even if the choice is the "None" option, the default is
     ignored. -->
+    <!-- Stock Scout defaults. lineage_scout_taku selects flashlight/camera in
+         KeyguardQuickAffordanceLocalUserSelectionManager when ro.scout.taku is set. -->
     <string-array name="config_keyguardQuickAffordanceDefaults" translatable="false">
         <item>bottom_start:home</item>
         <item>bottom_end:wallet</item>
@@ -1255,4 +1257,8 @@
     Indicates whether to use the Alerts channel for storage notifications.
     -->
     <bool name="config_storageNotificationsUseAlertsChannel">false</bool>
+    <!-- Use the small clock while dozing, for panels that only light part of the screen in
+         AOD, where the large clock does not fit. -->
+    <bool name="config_aodSmallClock">false</bool>
+
 </resources>

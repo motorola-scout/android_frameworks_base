@@ -47,6 +47,8 @@ import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceViewMod
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.res.R
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
+import com.android.systemui.taku.lockscreen.TakuShortcutIcons
 import com.android.systemui.statusbar.VibratorHelper
 import com.android.systemui.util.doOnEnd
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
@@ -201,6 +203,7 @@ constructor(
         }
 
         IconViewBinder.bind(viewModel.icon, view)
+        TakuShortcutIcons.bind(view, viewModel.configKey)
 
         (view.drawable as? Animatable2)?.let { animatable ->
             (viewModel.icon as? Icon.Resource)?.resId?.let { iconResourceId ->
@@ -224,13 +227,17 @@ constructor(
         }
 
         view.isActivated = viewModel.isActivated
+        // Taku: dark icon on the white shortcut button (Figma 979:455); activated keeps stock.
         view.drawable.setTint(
-            view.context.getColor(
-                if (viewModel.isActivated) {
-                    com.android.internal.R.color.materialColorOnPrimaryFixed
-                } else {
-                    com.android.internal.R.color.materialColorOnSurface
-                }
+            TakuLockscreenPolicy.shortcutIconColor(
+                viewModel.isActivated,
+                view.context.getColor(
+                    if (viewModel.isActivated) {
+                        com.android.internal.R.color.materialColorOnPrimaryFixed
+                    } else {
+                        com.android.internal.R.color.materialColorOnSurface
+                    }
+                ),
             )
         )
         updateBackground(
@@ -317,15 +324,19 @@ constructor(
         isBlurSupported: Boolean,
     ): ColorStateList? {
         return if (!viewModel.isSelected) {
+            // Taku: white at 92 % at rest (Figma 979:455); activated keeps stock.
             ColorStateList.valueOf(
-                view.context.getColor(
-                    if (viewModel.isActivated) {
-                        com.android.internal.R.color.materialColorPrimaryFixed
-                    } else if (enableLockscreenBlur() && isBlurSupported) {
-                        com.android.internal.R.color.customColorSurfaceEffect1
-                    } else {
-                        com.android.internal.R.color.materialColorSurfaceContainerHigh
-                    }
+                TakuLockscreenPolicy.shortcutBackgroundColor(
+                    viewModel.isActivated,
+                    view.context.getColor(
+                        if (viewModel.isActivated) {
+                            com.android.internal.R.color.materialColorPrimaryFixed
+                        } else if (enableLockscreenBlur() && isBlurSupported) {
+                            com.android.internal.R.color.customColorSurfaceEffect1
+                        } else {
+                            com.android.internal.R.color.materialColorSurfaceContainerHigh
+                        }
+                    ),
                 )
             )
         } else {

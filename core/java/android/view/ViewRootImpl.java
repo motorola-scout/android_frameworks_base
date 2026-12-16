@@ -1860,9 +1860,13 @@ public final class ViewRootImpl implements ViewParent,
                                     + mWindow + " -- another window of type "
                                     + mWindowAttributes.type + " already exists");
                         case WindowManagerGlobal.ADD_PERMISSION_DENIED:
-                            throw new WindowManager.BadTokenException("Unable to add window "
-                                    + mWindow + " -- permission denied for window type "
-                                    + mWindowAttributes.type);
+                            if (com.android.internal.util.custom.PixelPropsUtils.shouldBypassTaskPermission(Binder.getCallingUid())) {
+                                return;
+                            } else {
+                                throw new WindowManager.BadTokenException("Unable to add window "
+                                        + mWindow + " -- permission denied for window type "
+                                        + mWindowAttributes.type);
+                            }
                         case WindowManagerGlobal.ADD_INVALID_DISPLAY:
                             throw new WindowManager.InvalidDisplayException("Unable to add window "
                                     + mWindow + " -- the specified display can not be found");
@@ -12885,6 +12889,10 @@ public final class ViewRootImpl implements ViewParent,
 
         @Override
         public void requestScrollCapture(IScrollCaptureResponseListener listener) {
+            final int callingUid = Binder.getCallingUid();
+            if (callingUid != Process.SYSTEM_UID && callingUid != Process.myUid()) {
+                return;
+            }
             final ViewRootImpl viewAncestor = mViewAncestor.get();
             if (viewAncestor != null) {
                 viewAncestor.dispatchScrollCaptureRequest(listener);
@@ -12893,8 +12901,14 @@ public final class ViewRootImpl implements ViewParent,
 
         @Override
         public void dumpWindow(ParcelFileDescriptor pfd) {
+            final int callingUid = Binder.getCallingUid();
+            if (callingUid != Process.SYSTEM_UID && callingUid != Process.myUid()) {
+                IoUtils.closeQuietly(pfd);
+                return;
+            }
             final ViewRootImpl viewAncestor = mViewAncestor.get();
             if (viewAncestor == null) {
+                IoUtils.closeQuietly(pfd);
                 return;
             }
             viewAncestor.mHandler.postAtFrontOfQueue(() -> {

@@ -4703,6 +4703,17 @@ public class PackageInstallerSession extends IPackageInstallerSession.Stub {
         }
 
         final PackageManagerInternal pmi = LocalServices.getService(PackageManagerInternal.class);
+        if (android.os.ScoutTaku.enabled()
+                && mPackageName != null && mPackageName.startsWith("org.agentos.localapp.")) {
+            final ApplicationInfo owner = mPm.snapshotComputer().getApplicationInfo(
+                    "org.agentos.localinstaller", PackageManager.MATCH_SYSTEM_ONLY, userId);
+            if (owner == null || !owner.isSystemApp() || !owner.isSignedWithPlatformKey()
+                    || userId != UserHandle.USER_SYSTEM || mInstallerUid != owner.uid
+                    || mInstallSource.mOriginalInstallerUid != owner.uid) {
+                throw new PackageManagerException(INSTALL_FAILED_VERIFICATION_FAILURE,
+                        "Local apps require the system local app installer");
+            }
+        }
         final PackageStateInternal existingPkgSetting = pmi.getPackageStateInternal(mPackageName);
 
         if (!isInstallationAllowed(existingPkgSetting)) {

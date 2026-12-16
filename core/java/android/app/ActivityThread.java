@@ -195,6 +195,7 @@ import android.se.omapi.SeFrameworkInitializer;
 import android.se.omapi.SeServiceManager;
 import android.security.NetworkSecurityPolicy;
 import android.security.net.config.NetworkSecurityConfigProvider;
+import android.security.pif.PlayIntegritySpoofService;
 import android.system.ErrnoException;
 import android.telephony.TelephonyFrameworkInitializer;
 import android.util.AndroidRuntimeException;
@@ -252,6 +253,7 @@ import com.android.internal.os.ApplicationSharedMemory;
 import com.android.internal.os.BackgroundThread;
 import com.android.internal.os.BinderCallsStats;
 import com.android.internal.os.BinderInternal;
+import com.android.internal.os.ContactsProviderFreezeTrace;
 import com.android.internal.os.DebugStore;
 import com.android.internal.os.RuntimeInit;
 import com.android.internal.os.SafeZipPathValidatorCallback;
@@ -5612,8 +5614,25 @@ public final class ActivityThread extends ClientTransactionHandler
             } else {
                 cl = packageInfo.getClassLoader();
             }
-            service = packageInfo.getAppFactory()
-                    .instantiateService(cl, data.info.name, data.intent);
+            try {
+                service = packageInfo.getAppFactory()
+                        .instantiateService(cl, data.info.name, data.intent);
+            } catch (ClassNotFoundException e) {
+                // NativeOnlySandboxedProcessService* is declared android:nativeService="true"
+                // and has no Java class by design: it is meant to run as a native-only service
+                // under the native app zygote prototype. That prototype is disabled here, so the
+                // service falls through to normal Java instantiation and there is no class to
+                // create. Substitute the equivalent regular SandboxedProcessService*, which the
+                // browser is already prepared to fall back to, so the sandboxed renderer starts
+                // instead of crash-looping.
+                final String fallbackName = data.info.name.replace(
+                        ".NativeOnlySandboxedProcessService", ".SandboxedProcessService");
+                if (fallbackName.equals(data.info.name)) {
+                    throw e;
+                }
+                service = packageInfo.getAppFactory()
+                        .instantiateService(cl, fallbackName, data.intent);
+            }
             ContextImpl context = ContextImpl.getImpl(service
                     .createServiceBaseContext(this, packageInfo));
             if (data.info.splitName != null) {
@@ -8168,6 +8187,19 @@ public final class ActivityThread extends ClientTransactionHandler
         final ContextImpl appContext = ContextImpl.createAppContext(this, data.info);
         mConfigurationController.updateLocaleListFromAppContext(appContext);
 
+        if (PlayIntegritySpoofService.isTargetProcess(data.processName)) {
+            PlayIntegritySpoofService pifService = PlayIntegritySpoofService.getInstance();
+            if (pifService.shouldSpoof(data.processName)) {
+                pifService.spoofBuildFields(data.processName);
+                if (pifService.isSpoofProviderEnabled()) {
+                    pifService.spoofProvider(data.processName);
+                }
+                if (pifService.isSpoofSignatureEnabled()) {
+                    pifService.spoofSignature(data.processName);
+                }
+            }
+        }
+
         // Initialize the default http proxy in this process.
         Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "Setup proxies");
         try {
@@ -8865,6 +8897,21 @@ public final class ActivityThread extends ClientTransactionHandler
             ProviderRefCount prc = mProviderRefCountMap.get(jBinder);
             if (prc != null) {
                 incProviderRefLocked(prc, stable);
+            }
+            // A warm Dialer can reuse this binder without asking ActivityManager
+            // again. Rate-limit the evidence that the cache, not a new acquire,
+            // supplied ContactsProvider2. This does not thaw the host.
+            if (ContactsProviderFreezeTrace.isContactsAuthority(auth)
+                    && Log.isLoggable("ScoutContacts", Log.DEBUG)) {
+                final String processName = (mBoundApplication != null
+                        && mBoundApplication.processName != null)
+                        ? mBoundApplication.processName : Process.myProcessName();
+                if (ContactsProviderFreezeTrace.isDialerProcess(processName)
+                        && ContactsProviderFreezeTrace.shouldLogClientCacheHit(
+                                SystemClock.uptimeMillis())) {
+                    Slog.d("ScoutContacts", ContactsProviderFreezeTrace.clientCacheMessage(
+                            processName, auth, stable));
+                }
             }
             return provider;
         }

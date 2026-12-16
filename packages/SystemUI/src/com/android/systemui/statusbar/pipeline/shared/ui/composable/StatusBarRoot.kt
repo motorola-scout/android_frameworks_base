@@ -149,6 +149,7 @@ constructor(
     @DisplayAware private val headlineViewModelFactory: HeadlineViewModel.Factory,
     private val statusBarRegionSamplingViewModelFactory: StatusBarRegionSamplingViewModel.Factory,
     private val shadeWindowRootView: WindowRootView,
+    private val takuIslandPresenter: com.android.systemui.taku.island.IslandPresenter,
 ) {
     fun create(root: ViewGroup, andThen: (ViewGroup) -> Unit): ComposeView {
         val composeView = ComposeView(root.context)
@@ -172,7 +173,10 @@ constructor(
                         eventAnimationInteractor = eventAnimationInteractor,
                         statusBarRegionSamplingViewModelFactory =
                             statusBarRegionSamplingViewModelFactory,
-                        onViewCreated = andThen,
+                        onViewCreated = { view ->
+                            andThen(view)
+                            takuIslandPresenter.attach(view as PhoneStatusBarView)
+                        },
                         modifier = Modifier.sysUiResTagContainer(),
                     )
                 }

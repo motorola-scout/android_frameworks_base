@@ -22,6 +22,7 @@ import com.android.systemui.CoreStartable
 import com.android.systemui.biometrics.domain.interactor.FingerprintPropertyInteractor
 import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.taku.lockscreen.TakuKeyguardBlueprint
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.keyguard.data.repository.KeyguardBlueprintRepository
 import com.android.systemui.keyguard.shared.model.KeyguardBlueprint
@@ -66,7 +67,12 @@ constructor(
             when {
                 shadeMode is ShadeMode.Split && !SceneContainerFlag.isEnabled ->
                     SplitShadeKeyguardBlueprint.ID
-                else -> DefaultKeyguardBlueprint.DEFAULT
+                // Taku layout only on lineage_scout_taku. Scout keeps the stock blueprint.
+                else -> if (android.os.ScoutTaku.enabled()) {
+                    TakuKeyguardBlueprint.ID
+                } else {
+                    DefaultKeyguardBlueprint.DEFAULT
+                }
             }
         }
 

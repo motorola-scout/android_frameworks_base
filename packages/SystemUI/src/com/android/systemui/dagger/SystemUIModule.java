@@ -214,6 +214,7 @@ import javax.inject.Named;
  * may not appreciate that.
  */
 @Module(includes = {
+        com.android.systemui.taku.island.IslandModule.class,
         ActivityModule.class,
         AmbientModule.class,
         AppOpsModule.class,

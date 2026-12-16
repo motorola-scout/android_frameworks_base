@@ -80,6 +80,16 @@ public class PhoneStatusBarView extends FrameLayout {
      * Draw this many pixels into the left/right side of the cutout to optimally use the space
      */
     private int mCutoutSideNudge = 0;
+    private int mTakuIslandProbeWidth;
+
+    /** Phase-0 probe reserves real status-bar space; zero restores upstream cutout layout. */
+    public void setTakuIslandProbeWidth(int width) {
+        int next = Math.max(0, width);
+        if (mTakuIslandProbeWidth == next) return;
+        mTakuIslandProbeWidth = next;
+        updateCutoutLocation();
+        requestLayout();
+    }
 
     public PhoneStatusBarView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -345,6 +355,17 @@ public class PhoneStatusBarView extends FrameLayout {
     private void updateCutoutLocation() {
         // Not all layouts have a cutout (e.g., Car)
         if (mCutoutSpace == null) {
+            return;
+        }
+
+        if (mTakuIslandProbeWidth > 0) {
+            int physicalWidth = mDisplayCutout == null ? 0
+                    : mDisplayCutout.getBoundingRectTop().width();
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) mCutoutSpace.getLayoutParams();
+            lp.width = Math.max(mTakuIslandProbeWidth, physicalWidth);
+            lp.height = mStatusBarHeight;
+            mCutoutSpace.setLayoutParams(lp);
+            mCutoutSpace.setVisibility(View.VISIBLE);
             return;
         }
 

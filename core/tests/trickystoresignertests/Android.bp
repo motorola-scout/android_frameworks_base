@@ -1,0 +1,11 @@
+android_test {
+    name: "TrickyStoreSignerTests",
+    srcs: ["src/**/*.java"],
+    platform_apis: true,
+    certificate: "platform",
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+    ],
+    test_suites: ["device-tests"],
+}

@@ -20,6 +20,7 @@ package com.android.systemui.keyguard.ui.view.layout.blueprints
 import com.android.systemui.CoreStartable
 import com.android.systemui.keyguard.domain.interactor.KeyguardBlueprintInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardBlueprint
+import com.android.systemui.taku.lockscreen.TakuKeyguardBlueprint
 import com.android.systemui.keyguard.ui.view.layout.KeyguardBlueprintCommandListener
 import dagger.Binds
 import dagger.Module
@@ -40,6 +41,11 @@ abstract class KeyguardBlueprintModule {
     abstract fun bindSplitShadeBlueprint(
         splitShadeBlueprint: SplitShadeKeyguardBlueprint
     ): KeyguardBlueprint
+
+    // Taku: the lock screen layout (system/lockscreen, docs/lock-screen.md).
+    @Binds
+    @IntoSet
+    abstract fun bindTakuBlueprint(takuBlueprint: TakuKeyguardBlueprint): KeyguardBlueprint
 
     @Binds
     @IntoMap

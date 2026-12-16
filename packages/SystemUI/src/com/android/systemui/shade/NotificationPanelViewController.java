@@ -199,6 +199,7 @@ import com.android.systemui.statusbar.phone.TapAgainViewController;
 import com.android.systemui.statusbar.phone.UnlockedScreenOffAnimationController;
 import com.android.systemui.statusbar.policy.ConfigurationController;
 import com.android.systemui.statusbar.policy.KeyguardStateController;
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy;
 import com.android.systemui.statusbar.policy.SplitShadeStateController;
 import com.android.systemui.unfold.SysUIUnfoldComponent;
 import com.android.systemui.util.Utils;
@@ -1213,6 +1214,10 @@ public final class NotificationPanelViewController implements
     }
 
     private ClockSize computeDesiredClockSizeForSingleShade() {
+        // Taku clock sizing only on lineage_scout_taku. Scout keeps the small AOD clock.
+        if (android.os.ScoutTaku.enabled() && isKeyguardShowing()) {
+            return TakuLockscreenPolicy.clockSize();
+        }
         if (hasVisibleNotifications()) {
             return ClockSize.SMALL;
         }

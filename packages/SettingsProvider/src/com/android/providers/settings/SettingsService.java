@@ -576,6 +576,14 @@ final public class SettingsService extends Binder {
                     return "com.android.shell";
                 }
 
+                case Process.SYSTEM_UID: {
+                    // Agent workers run as SYSTEM_UID. Stock lineage_scout keeps the null package.
+                    if (android.os.ScoutTaku.enabled()) {
+                        return "android";
+                    }
+                    return null;
+                }
+
                 default: {
                     return null;
                 }
