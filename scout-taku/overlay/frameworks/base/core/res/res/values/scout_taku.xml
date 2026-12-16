@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Product overlay for lineage_scout_taku only.
+  Add this directory's parent to PRODUCT_PACKAGE_OVERLAYS when SCOUT_TAKU=true:
+
+    PRODUCT_PACKAGE_OVERLAYS += frameworks/base/scout-taku/overlay
+
+  Setting ro.scout.taku=true enables the same Java and Kotlin paths without this overlay.
+  HOME selection still also requires ro.taku.home.package=org.agentos.agent.
+-->
+<resources>
+    <bool name="config_scout_taku">true</bool>
+</resources>
