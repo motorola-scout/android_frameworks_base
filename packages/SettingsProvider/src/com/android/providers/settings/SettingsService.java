@@ -576,6 +576,10 @@ final public class SettingsService extends Binder {
                     return "com.android.shell";
                 }
 
+                case Process.SYSTEM_UID: {
+                    return "android";
+                }
+
                 default: {
                     return null;
                 }

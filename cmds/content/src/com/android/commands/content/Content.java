@@ -542,6 +542,10 @@ public class Content {
                     return "com.android.shell";
                 }
 
+                case Process.SYSTEM_UID: {
+                    return "android";
+                }
+
                 default: {
                     return null;
                 }
