@@ -994,9 +994,11 @@
     default is displayed by System UI as long as the user hasn't made a different choice for that
     slot. If the user did make a choice, even if the choice is the "None" option, the default is
     ignored. -->
+    <!-- Taku: Flashlight at the start and Camera at the end (Figma 979:454), in SystemUI itself so
+         a SystemUI-only install has them without the resource overlay. -->
     <string-array name="config_keyguardQuickAffordanceDefaults" translatable="false">
-        <item>bottom_start:home</item>
-        <item>bottom_end:wallet</item>
+        <item>bottom_start:flashlight</item>
+        <item>bottom_end:camera</item>
     </string-array>
 
     <!-- Package name for the app that implements the wallpaper picker. -->

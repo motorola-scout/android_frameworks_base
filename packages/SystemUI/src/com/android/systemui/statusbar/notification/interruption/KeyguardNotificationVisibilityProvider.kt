@@ -12,6 +12,7 @@ import android.security.Flags.secureLockDevice
 import com.android.keyguard.KeyguardUpdateMonitor
 import com.android.keyguard.KeyguardUpdateMonitorCallback
 import com.android.systemui.CoreStartable
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.ambient.statusbar.shared.flag.OngoingActivityChipsOnDream
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Main
@@ -208,6 +209,9 @@ constructor(
                 SHOW
             // Keyguard state doesn't matter if the keyguard is not showing.
             !isLockedOrLocking -> SHOW
+            // Taku: nothing shows on the lock screen until the user authenticates.
+            TakuLockscreenPolicy.HIDE_NOTIFICATIONS_UNTIL_AUTHENTICATED &&
+                !keyguardStateController.isUnlocked -> HIDE
             // Notifications not allowed on the lockscreen, always hide.
             !lockscreenUserManager.shouldShowLockscreenNotifications() -> HIDE
             // secure lock device mode is enabled always disallow

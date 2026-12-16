@@ -47,6 +47,7 @@ import com.android.systemui.keyguard.shared.model.StatusBarState
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
 import com.android.systemui.res.R
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Overlays
@@ -427,7 +428,12 @@ constructor(
                         currentKeyguardState == LOCKSCREEN &&
                         legacyShadeExpansion != 1f
                 ) {
-                    emit(MathUtils.constrainedMap(0f, 1f, 0.82f, 1f, legacyShadeExpansion))
+                    // Taku: the lock screen slides up as one opaque layer instead of fading.
+                    emit(
+                        TakuLockscreenPolicy.swipeAlpha(
+                            MathUtils.constrainedMap(0f, 1f, 0.82f, 1f, legacyShadeExpansion)
+                        )
+                    )
                 } else if (
                     !onGlanceableHub &&
                         isKeyguardDismissible &&
@@ -462,7 +468,12 @@ constructor(
                             // 0f and 1f need to be ignored in the legacy shade expansion. These can
                             // flip arbitrarily as the legacy shade is reset, and would cause the
                             // translation value to jump around unexpectedly.
-                            emit(MathUtils.lerp(translationDistance, 0, legacyShadeExpansion))
+                            // Taku: the whole layer moves instead (TakuUnlockSlideSection).
+                            emit(
+                                TakuLockscreenPolicy.swipeTranslationY(
+                                    MathUtils.lerp(translationDistance, 0, legacyShadeExpansion)
+                                )
+                            )
                         }
                     }
                 }

@@ -21,6 +21,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.multibindings.ElementsIntoSet
+import com.android.systemui.taku.lockscreen.TakuOpenAppQuickAffordanceConfig
 
 @Module
 interface KeyguardDataQuickAffordanceModule {
@@ -41,6 +42,8 @@ interface KeyguardDataQuickAffordanceModule {
             quickAccessWallet: QuickAccessWalletKeyguardQuickAffordanceConfig,
             qrCodeScanner: QrCodeScannerKeyguardQuickAffordanceConfig,
             videoCamera: VideoCameraQuickAffordanceConfig,
+            // Taku: "Open app" shortcut (system/lockscreen, docs/lock-screen.md).
+            takuOpenApp: TakuOpenAppQuickAffordanceConfig,
         ): Set<KeyguardQuickAffordanceConfig> {
             return setOf(
                 camera,
@@ -51,6 +54,7 @@ interface KeyguardDataQuickAffordanceModule {
                 quickAccessWallet,
                 qrCodeScanner,
                 videoCamera,
+                takuOpenApp, // Taku
             )
         }
     }

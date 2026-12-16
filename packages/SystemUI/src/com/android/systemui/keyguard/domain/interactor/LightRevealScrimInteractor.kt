@@ -33,6 +33,7 @@ import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.statusbar.LightRevealEffect
 import com.android.systemui.util.kotlin.BooleanFlowOperators.anyOf
 import com.android.systemui.util.kotlin.sample
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import dagger.Lazy
 import java.util.Optional
 import javax.inject.Inject
@@ -68,7 +69,10 @@ constructor(
             transitionInteractor.startedKeyguardTransitionStep.collect {
                 scrimLogger.d(TAG, "listenForStartedKeyguardTransitionStep", it)
                 val animationDuration =
-                    if (it.to == KeyguardState.AOD && isLastSleepDueToFold) {
+                    if (TakuLockscreenPolicy.revealsInstantly(it.from, it.to)) {
+                        // Taku: waking shows the lock screen at once; no reveal from black.
+                        0L
+                    } else if (it.to == KeyguardState.AOD && isLastSleepDueToFold) {
                         // Do not animate the scrim when folding as we want to cover the screen
                         // with the scrim immediately while displays are switching.
                         // This is needed to play the fold to AOD animation which starts with

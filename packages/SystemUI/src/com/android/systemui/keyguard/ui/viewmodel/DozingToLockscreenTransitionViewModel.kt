@@ -24,6 +24,7 @@ import com.android.systemui.keyguard.shared.model.KeyguardState.DOZING
 import com.android.systemui.keyguard.shared.model.KeyguardState.LOCKSCREEN
 import com.android.systemui.keyguard.ui.KeyguardTransitionAnimationFlow
 import com.android.systemui.keyguard.ui.transitions.DeviceEntryIconTransition
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +59,8 @@ constructor(
     val lockscreenAlpha: Flow<Float> = transitionAnimation.immediatelyTransitionTo(1f)
 
     fun lockscreenAlpha(viewState: ViewStateAccessor): Flow<Float> {
+        // Taku: the lock screen, wallpaper included, is fully there as the screen turns on.
+        if (TakuLockscreenPolicy.INSTANT_WAKE) return transitionAnimation.immediatelyTransitionTo(1f)
         var startAlpha = 1f
         return transitionAnimation.sharedFlow(
             duration = FromDozingTransitionInteractor.TO_LOCKSCREEN_DURATION,

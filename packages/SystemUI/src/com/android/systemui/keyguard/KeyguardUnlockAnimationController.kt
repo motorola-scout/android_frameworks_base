@@ -44,6 +44,7 @@ import com.android.systemui.flags.FeatureFlags
 import com.android.systemui.flags.Flags
 import com.android.systemui.plugins.BcSmartspaceDataPlugin
 import com.android.systemui.shared.recents.utilities.Utilities
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController
 import com.android.systemui.shared.system.smartspace.ISysuiUnlockAnimationController
@@ -85,7 +86,8 @@ const val SURFACE_BEHIND_SCALE_PIVOT_Y = 0.66f
  * The dismiss amount is the inverse of the notification panel expansion, which decreases as the
  * lock screen is swiped away.
  */
-const val DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD = 0.15f
+// Taku: Home is requested at the end of the slide; earlier, going away would fade the lock screen.
+const val DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD = TakuLockscreenPolicy.SHOW_HOME_SURFACE_AT
 
 /**
  * Dismiss amount at which to complete the keyguard exit animation and hide the keyguard.
@@ -93,7 +95,8 @@ const val DISMISS_AMOUNT_SHOW_SURFACE_THRESHOLD = 0.15f
  * The dismiss amount is the inverse of the notification panel expansion, which decreases as the
  * lock screen is swiped away.
  */
-const val DISMISS_AMOUNT_EXIT_KEYGUARD_THRESHOLD = 0.3f
+// Taku: the unlock completes when the slide does (release or fling), never under the finger.
+const val DISMISS_AMOUNT_EXIT_KEYGUARD_THRESHOLD = TakuLockscreenPolicy.EXIT_TO_HOME_AT
 
 /**
  * How long the canned unlock animation takes. This is used if we are unlocking from biometric auth,

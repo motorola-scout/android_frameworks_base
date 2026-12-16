@@ -17,6 +17,8 @@
 package com.android.systemui.keyguard.ui.view.layout.sections.transitions
 
 import android.animation.Animator
+import com.android.systemui.taku.lockscreen.TakuClockController
+import com.android.systemui.taku.lockscreen.TakuClockSizeTransition
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Rect
@@ -57,8 +59,13 @@ class ClockSizeTransition(
     init {
         ordering = ORDERING_TOGETHER
         if (config.type != Type.SmartspaceVisibility) {
-            addTransition(ClockFaceOutTransition(config, clockViewModel, logBuffer))
-            addTransition(ClockFaceInTransition(config, clockViewModel, logBuffer))
+            // Taku interpolates native glyph outlines instead of crossfading two clocks.
+            if (clockViewModel.currentClock.value is TakuClockController) {
+                addTransition(TakuClockSizeTransition())
+            } else {
+                addTransition(ClockFaceOutTransition(config, clockViewModel, logBuffer))
+                addTransition(ClockFaceInTransition(config, clockViewModel, logBuffer))
+            }
         }
 
         addTransition(SmartspaceMoveTransition(config, clockViewModel, logBuffer))

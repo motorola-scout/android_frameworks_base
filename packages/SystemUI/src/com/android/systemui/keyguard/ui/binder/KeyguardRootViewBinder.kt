@@ -59,6 +59,7 @@ import com.android.systemui.log.dagger.KeyguardBlueprintLog
 import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.res.R
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.shared.R as sharedR
@@ -281,8 +282,10 @@ object KeyguardRootViewBinder {
                                 // For clocks except weather clock, we have scale transition besides
                                 // translate
                                 childViews[largeClockId]?.let {
-                                    it.scaleX = scaleViewModel.scale
-                                    it.scaleY = scaleViewModel.scale
+                                    // Taku uses final-size outlines; preserve relative AOD scaling.
+                                    val scale = TakuLockscreenPolicy.clockScale(it, scaleViewModel.scale)
+                                    it.scaleX = scale
+                                    it.scaleY = scale
                                 }
                             }
                         }

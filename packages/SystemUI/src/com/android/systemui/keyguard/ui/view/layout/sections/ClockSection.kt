@@ -43,6 +43,7 @@ import com.android.systemui.plugins.keyguard.ui.clocks.ClockController
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockFaceLayout
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.res.R
+import com.android.systemui.taku.lockscreen.TakuLockscreenPolicy
 import com.android.systemui.shade.LargeScreenHeaderHelper
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shared.R as sharedR
@@ -58,10 +59,10 @@ private fun ConstraintSet.setAlpha(views: Iterable<View>, alpha: Float) =
     views.forEach { view -> this.setAlpha(view.id, alpha) }
 
 private fun ConstraintSet.setScaleX(views: Iterable<View>, scaleX: Float) =
-    views.forEach { view -> this.setScaleX(view.id, scaleX) }
+    views.forEach { view -> this.setScaleX(view.id, TakuLockscreenPolicy.clockScale(view, scaleX)) }
 
 private fun ConstraintSet.setScaleY(views: Iterable<View>, scaleY: Float) =
-    views.forEach { view -> this.setScaleY(view.id, scaleY) }
+    views.forEach { view -> this.setScaleY(view.id, TakuLockscreenPolicy.clockScale(view, scaleY)) }
 
 @SysUISingleton
 class ClockSection

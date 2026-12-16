@@ -24,6 +24,7 @@ import android.view.LayoutInflater;
 import androidx.annotation.Nullable;
 
 import com.android.systemui.dagger.SysUISingleton;
+import com.android.systemui.taku.lockscreen.TakuClockProvider;
 import com.android.systemui.dagger.qualifiers.Application;
 import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
@@ -64,12 +65,13 @@ public abstract class ClockRegistryModule {
                 mainDispatcher,
                 bgDispatcher,
                 /* handleAllUsers= */ true,
-                new DefaultClockProvider(
+                // Taku: the stock clocks plus the Taku clock, which is the default.
+                new TakuClockProvider(context, new DefaultClockProvider(
                         layoutInflater,
                         resources,
                         vibrator
-                ),
-                context.getString(R.string.lockscreen_clock_id_fallback),
+                )),
+                TakuClockProvider.TAKU_CLOCK_ID,
                 clockBuffers,
                 /* keepAllLoaded = */ false,
                 /* subTag = */ "System",
