@@ -19,4 +19,5 @@
          Off unless lineage_scout_taku sets ro.scout.taku or overlays this bool.
          Stock lineage_scout stays on the Scout paths. -->
     <bool name="config_scout_taku">false</bool>
+    <java-symbol type="bool" name="config_scout_taku" />
 </resources>
